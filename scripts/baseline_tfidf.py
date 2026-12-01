@@ -14,20 +14,13 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import make_pipeline
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src import config, metrics  # noqa: E402
 from src.data import load_trainpool, normalize_newlines  # noqa: E402
 from src.experiment_log import append_experiment, git_commit  # noqa: E402
+from src.tfidf import CLASSIFIER, FEATURES, make_model  # noqa: E402
 
-FEATURES = {
-    "word12": {"analyzer": "word", "ngram_range": (1, 2), "sublinear_tf": True, "min_df": 2},
-    "char25": {"analyzer": "char_wb", "ngram_range": (2, 5), "sublinear_tf": True, "min_df": 2},
-}
-CLASSIFIER = {"class_weight": "balanced", "C": 1.0, "max_iter": 5000, "random_state": config.SPLIT_SEED}
 SCHEMES = {
     "cv5": ("cv_fold", "trainpool 5-fold stratified CV (prompt_id x label)"),
     "lopo": ("lopo_group", "trainpool leave-one-prompt-out"),
@@ -46,7 +39,7 @@ def run(pool: pd.DataFrame, feature_name: str, scheme: str, stamp: str) -> dict:
     start = time.perf_counter()
     for fold in sorted(pool[fold_column].unique(), key=int):
         val = (pool[fold_column] == fold).to_numpy()
-        model = make_pipeline(TfidfVectorizer(**FEATURES[feature_name]), LogisticRegression(**CLASSIFIER))
+        model = make_model(feature_name)
         model.fit(texts[~val], y[~val])
         p_ai[val] = model.predict_proba(texts[val])[:, 1]
         logit[val] = model.decision_function(texts[val])

@@ -51,7 +51,7 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(evaluate_test, "run_predict", fake_predict)
     monkeypatch.setattr(evaluate_test, "md5", lambda path: "fake")
     for name, file in [("DEV_PREDICTIONS", "dev_predictions.csv"), ("METRICS_OUT", "test_metrics.json"),
-                       ("MISCLASSIFIED_OUT", "test_misclassified.csv")]:
+                       ("MISCLASSIFIED_OUT", "test_misclassified.csv"), ("ESSAYS_OUT", "test_essays.csv")]:
         monkeypatch.setattr(evaluate_test, name, tmp_path / file)
     monkeypatch.setattr(config, "FIGURES_DIR", tmp_path / "figures")
     monkeypatch.setattr(experiment_log, "LOG_PATH", tmp_path / "experiments.csv")
@@ -78,7 +78,22 @@ def test_dev_predictions_and_metrics_agree_exactly(sandbox):
     assert len(wrong) == int((dev["predicted_label_finetuned"] != dev["binary_label"]).sum())
     assert (tmp_path / "figures" / "test_roc.png").exists()
     log = pd.read_csv(tmp_path / "experiments.csv")
-    assert log["approach"].tolist() == ["test-evaluation"] * 2 and log["gpu"].tolist() == ["Tesla T4"] * 2
+    assert log["approach"].tolist() == ["test-evaluation"] * 3
+    assert log["gpu"].tolist() == ["Tesla T4", "Tesla T4", "none (CPU)"]
+
+
+def test_the_essay_table_matches_dev_predictions_and_adds_the_tfidf_baseline(sandbox):
+    test, tmp_path = sandbox
+    results = evaluate_test.main([])
+    essays = pd.read_csv(tmp_path / "test_essays.csv", dtype={"essay_id": str})
+    dev = pd.read_csv(tmp_path / "dev_predictions.csv", dtype={"essay_id": str})
+    assert "essay" not in essays.columns  # no essay text leaves the test set
+    assert essays["essay_id"].tolist() == dev["essay_id"].tolist()
+    for model in evaluate_test.MODELS:
+        assert essays[f"p_ai_{model}"].tolist() == dev[f"p_ai_{model}"].tolist()
+    assert essays["predicted_label_tfidf"].tolist() == metrics.predict_labels(essays["p_ai_tfidf"]).tolist()
+    assert results["metrics"]["tfidf"]["overall"]["auc"] == metrics.auc(essays["binary_label"], essays["p_ai_tfidf"])
+    assert results["baseline"]["tfidf"]["features"] == "char25"
 
 
 def test_the_results_table_prints_full_titles(sandbox, capsys):

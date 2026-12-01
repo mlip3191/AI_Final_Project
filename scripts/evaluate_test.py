@@ -5,16 +5,19 @@ data/splits/test.csv.
 
 Runs predict.py twice in fresh processes on the test essays, giving it only essay_id, prompt_id, prompt and essay:
 once with --base-only (the base model, uncalibrated) and once with submission/model/ (the fine-tuned adapter with
-predict.py's CALIBRATION). Then writes:
+predict.py's CALIBRATION). For comparison it also scores the Phase 1 TF-IDF baseline (src/tfidf.py, its fixed
+settings, fit on all 336 train-pool essays). Nothing is selected or tuned on these scores. Then writes:
 
 - submission/dev_predictions.csv with EXACTLY essay_id, binary_label, predicted_label_base, p_ai_base,
   predicted_label_finetuned, p_ai_finetuned, one row per test essay in test.csv order;
-- results/test_metrics.json: AUC (from p_ai), balanced accuracy and macro-F1 (from the predicted labels) for both
-  models, overall and by test_slice, plus confusion matrices and accuracy by 3-class label. They are computed by
-  reading dev_predictions.csv back, so the two always agree;
+- results/test_metrics.json: AUC (from p_ai), balanced accuracy and macro-F1 (from the predicted labels) for the
+  base, fine-tuned and TF-IDF models, overall and by test_slice, plus confusion matrices and accuracy by 3-class
+  label. The two predict.py models' metrics are computed by reading dev_predictions.csv back, so the two agree;
+- results/test_essays.csv: per test essay, without its text: slice, label, length, line breaks and all three
+  models' p_ai and labels, for the error analysis;
 - results/figures/test_roc.png;
 - results/test_misclassified.csv: every essay the fine-tuned model got wrong, for the reflection;
-- two rows (base, fine-tuned) in results/experiments.csv.
+- three rows (base, fine-tuned, TF-IDF) in results/experiments.csv.
 
 Run it once, after the adapter and calibration are final. It refuses to run again unless --force is given, and
 --force is for reproducing the numbers, never for re-tuning: changing anything because of the test result would
@@ -36,8 +39,8 @@ from sklearn.metrics import roc_curve
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import predict  # noqa: E402
-from src import config, experiment_log, metrics, plotting  # noqa: E402
-from src.data import line_break_count, md5, normalize_newlines, read_essays, word_count  # noqa: E402
+from src import config, experiment_log, metrics, plotting, tfidf  # noqa: E402
+from src.data import line_break_count, load_trainpool, md5, normalize_newlines, read_essays, word_count  # noqa: E402
 
 PREDICT = config.REPO_ROOT / "predict.py"
 MODEL_DIR = config.REPO_ROOT / "submission" / "model"
@@ -45,14 +48,18 @@ DEV_PREDICTIONS = config.REPO_ROOT / "submission" / "dev_predictions.csv"
 PROVENANCE = config.RESULTS_DIR / "final_model.json"
 METRICS_OUT = config.RESULTS_DIR / "test_metrics.json"
 MISCLASSIFIED_OUT = config.RESULTS_DIR / "test_misclassified.csv"
+ESSAYS_OUT = config.RESULTS_DIR / "test_essays.csv"
 ROC_FIGURE = "test_roc.png"
 INPUT_COLUMNS = ["essay_id", "prompt_id", "prompt", "essay"]
 DEV_COLUMNS = ["essay_id", "binary_label", "predicted_label_base", "p_ai_base", "predicted_label_finetuned",
                "p_ai_finetuned"]
-MODELS = {"base": "Base model (no adapter)", "finetuned": "Fine-tuned"}
+MODELS = {"base": "Base model (no adapter)", "finetuned": "Fine-tuned"}  # scored by predict.py
+BASELINE = {"tfidf": "TF-IDF baseline"}
+TITLES = {**MODELS, **BASELINE}
 SLICES = {"overall": "All test essays", "seen_prompt": "Seen prompts", "unseen_prompt": "Unseen prompt"}
 EXCERPT_CHARS = 300
 BASE_GRAY = "#52514e"
+BASELINE_GREEN = "#1baf7a"
 SLICE_COLORS = {"seen_prompt": "#2a78d6", "unseen_prompt": "#eb6834"}
 
 
@@ -90,6 +97,14 @@ def run_predict(input_csv: Path, output_csv: Path, base_only: bool) -> str:
     return result.stderr
 
 
+def tfidf_scores(test: pd.DataFrame) -> np.ndarray:
+    """The Phase 1 baseline with its fixed settings, fit on the whole train pool; essay text only."""
+    pool = load_trainpool()
+    model = tfidf.make_model(tfidf.TEST_FEATURES)
+    model.fit(pool["essay"].map(normalize_newlines), pool["binary_label"].astype(int))
+    return model.predict_proba(test["essay"].map(normalize_newlines))[:, 1]
+
+
 def check_output(pred: pd.DataFrame, test: pd.DataFrame, name: str) -> None:
     """predict.py's contract: EXACTLY essay_id, predicted_label, p_ai; one row per input row; ids unchanged."""
     if list(pred.columns) != ["essay_id", "predicted_label", "p_ai"]:
@@ -119,7 +134,7 @@ def build_dev_predictions(test: pd.DataFrame, base: pd.DataFrame, finetuned: pd.
 def compute_metrics(labeled: pd.DataFrame) -> dict:
     """Per model and slice: AUC from p_ai; balanced accuracy, macro-F1, confusion and by-label accuracy from labels."""
     out = {}
-    for model in MODELS:
+    for model in TITLES:
         out[model] = {}
         for name in SLICES:
             rows = labeled if name == "overall" else labeled[labeled["test_slice"] == name]
@@ -145,11 +160,22 @@ def misclassified(labeled: pd.DataFrame) -> pd.DataFrame:
                           "false negative: AI involvement missed"),
         "p_ai_finetuned": wrong["p_ai_finetuned"].round(4),
         "p_ai_base": wrong["p_ai_base"].round(4),
+        "p_ai_tfidf": wrong["p_ai_tfidf"].round(4),
         "word_count": wrong["essay"].map(word_count),
         "line_breaks": wrong["essay"].map(line_break_count),
         "excerpt": wrong["essay"].map(lambda e: normalize_newlines(e)[:EXCERPT_CHARS].replace("\n", " ¶ ")),
     })
     return out.sort_values(["error", "p_ai_finetuned"], ascending=[False, False])
+
+
+def essay_table(labeled: pd.DataFrame) -> pd.DataFrame:
+    """One row per test essay, without its text: what the notebook's error analysis needs."""
+    return pd.DataFrame({
+        "essay_id": labeled["essay_id"], "test_slice": labeled["test_slice"], "label": labeled["label"],
+        "binary_label": labeled["binary_label"], "word_count": labeled["essay"].map(word_count),
+        "line_breaks": labeled["essay"].map(line_break_count),
+        **{f"{kind}_{model}": labeled[f"{kind}_{model}"] for model in TITLES for kind in ("p_ai", "predicted_label")},
+    })
 
 
 def plot_roc(labeled: pd.DataFrame, results: dict) -> None:
@@ -167,8 +193,8 @@ def plot_roc(labeled: pd.DataFrame, results: dict) -> None:
         ax.set_xlabel("False-positive rate (human essays flagged)")
         ax.grid(axis="x", color=plotting.GRID, linewidth=0.6)
     axes[0].set_ylabel("True-positive rate (AI-involved essays caught)")
-    for model, color in (("finetuned", plotting.SINGLE_SERIES), ("base", BASE_GRAY)):
-        curve(axes[0], labeled, model, f"{MODELS[model]}, AUC {results[model]['overall']['auc']:.3f}", color)
+    for model, color in (("finetuned", plotting.SINGLE_SERIES), ("tfidf", BASELINE_GREEN), ("base", BASE_GRAY)):
+        curve(axes[0], labeled, model, f"{TITLES[model]}, AUC {results[model]['overall']['auc']:.3f}", color)
     axes[0].set_title(f"{SLICES['overall']} (n = {len(labeled)})")
     for name, color in SLICE_COLORS.items():
         rows = labeled[labeled["test_slice"] == name]
@@ -187,20 +213,28 @@ def parse_log(log: str) -> dict:
 
 def log_rows(results: dict, provenance: dict, logs: dict, stamp: str, commit: str) -> None:
     sizes = results["slices"]
-    for model in MODELS:
+    for model in TITLES:
         m = results["metrics"][model]
-        hardware = parse_log(logs[model])
+        if model in MODELS:
+            hardware = parse_log(logs[model])
+            setup = {"base_model": provenance["base_model"], "base_revision": provenance["base_revision"],
+                     "seed": "n/a (deterministic inference)",
+                     "config": {"adapter": provenance["run_id"] if model == "finetuned" else "none (--base-only)",
+                                "calibration": results["calibration"][model],
+                                "input_format": provenance["input_format"]}}
+        else:
+            hardware = {"gpu": "none (CPU)", "peak_mem_gib": ""}
+            setup = {"base_model": "", "base_revision": "", "seed": config.SPLIT_SEED,
+                     "config": results["baseline"][model]}
         experiment_log.append_experiment({
             "run_id": f"test-{model}-{stamp}",
             "date": datetime.now().isoformat(timespec="seconds"),
             "git_commit": commit,
             "approach": "test-evaluation",
-            "base_model": provenance["base_model"],
-            "base_revision": provenance["base_revision"],
-            "config": json.dumps({"adapter": provenance["run_id"] if model == "finetuned" else "none (--base-only)",
-                                  "calibration": results["calibration"][model],
-                                  "input_format": provenance["input_format"]}),
-            "seed": "n/a (deterministic inference)",
+            "base_model": setup["base_model"],
+            "base_revision": setup["base_revision"],
+            "config": json.dumps(setup["config"]),
+            "seed": setup["seed"],
             "gpu": hardware["gpu"],
             "peak_mem_gib": hardware["peak_mem_gib"],
             "train_minutes": 0,
@@ -238,6 +272,8 @@ def main(argv=None) -> dict:
     build_dev_predictions(test, preds["base"], preds["finetuned"]).to_csv(DEV_PREDICTIONS, index=False)
     dev = pd.read_csv(DEV_PREDICTIONS, dtype={"essay_id": str})  # every metric comes from the file itself
     labeled = dev.merge(test[["essay_id", "test_slice", "label", "essay"]], on="essay_id", validate="one_to_one")
+    labeled["p_ai_tfidf"] = tfidf_scores(labeled)
+    labeled["predicted_label_tfidf"] = metrics.predict_labels(labeled["p_ai_tfidf"])
 
     results = {
         "evaluated": datetime.now().isoformat(timespec="seconds"), "git_commit": commit,
@@ -246,27 +282,31 @@ def main(argv=None) -> dict:
         "adapter": {"run_id": provenance["run_id"], "epoch": provenance["epoch"],
                     "sha256": provenance["files"]["adapter_model.safetensors"]["sha256"]},
         "calibration": {"base": predict.IDENTITY, "finetuned": predict.CALIBRATION},
+        "baseline": {"tfidf": {"features": tfidf.TEST_FEATURES, "vectorizer": tfidf.FEATURES[tfidf.TEST_FEATURES],
+                               "classifier": tfidf.CLASSIFIER, "trained_on": "all 336 train-pool essays (essay text)"}},
         "predict_log": {model: log.strip().splitlines()[-4:] for model, log in logs.items()},
         "metrics": compute_metrics(labeled),
     }
     METRICS_OUT.write_text(json.dumps(results, indent=2) + "\n")
+    results = json.loads(METRICS_OUT.read_text())  # exactly what was written (tuples become lists)
     plot_roc(labeled, results["metrics"])
     wrong = misclassified(labeled)
     wrong.to_csv(MISCLASSIFIED_OUT, index=False)
+    essay_table(labeled).to_csv(ESSAYS_OUT, index=False)
     log_rows(results, provenance, logs, stamp, commit)
 
     print(f"\nTest set: {results['n']} essays ({results['slices']['unseen_prompt']} unseen prompt, "
           f"{results['slices']['seen_prompt']} seen prompts)\n")
-    model_width, slice_width = (max(len(title) for title in titles.values()) + 2 for titles in (MODELS, SLICES))
+    model_width, slice_width = (max(len(title) for title in titles.values()) + 2 for titles in (TITLES, SLICES))
     print(f"{'':{model_width + slice_width}}{'AUC':>7}{'BA':>7}{'F1':>7}")
-    for model, title in MODELS.items():
+    for model, title in TITLES.items():
         for name, slice_title in SLICES.items():
             m = results["metrics"][model][name]
             print(f"{title:{model_width}}{slice_title:{slice_width}}{m['auc']:7.3f}{m['balanced_accuracy']:7.3f}"
                   f"{m['macro_f1']:7.3f}")
     print(f"\nFine-tuned confusion (overall): {results['metrics']['finetuned']['overall']['confusion']}")
     print(f"{len(wrong)} misclassified essays -> {MISCLASSIFIED_OUT}")
-    print(f"Wrote {DEV_PREDICTIONS}, {METRICS_OUT}, {config.FIGURES_DIR / ROC_FIGURE}")
+    print(f"Wrote {DEV_PREDICTIONS}, {METRICS_OUT}, {ESSAYS_OUT}, {config.FIGURES_DIR / ROC_FIGURE}")
     return results
 
 
