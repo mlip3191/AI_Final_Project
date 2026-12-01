@@ -37,7 +37,7 @@ python -m pytest tests   # CPU only; a tiny random model stands in for the 4-bit
 python predict.py --model-dir model/ --input evaluation.csv --output predictions.csv
 ```
 
-Add `--base-only` to score with the base model alone (no adapter), and `--show-input` to print the first essay's exact model input. Needs a CUDA GPU.
+`p_ai` is calibrated with `predict.py`'s `CALIBRATION` (see `results/calibration.md`). Add `--base-only` to score with the base model alone (no adapter, uncalibrated), and `--show-input` to print the first essay's exact model input. Needs a CUDA GPU.
 
 ### Zero-shot screen (Colab, T4)
 
@@ -54,6 +54,17 @@ python scripts/run_sweep.py --configs configs/4a-*.yaml --folds screen          
 `python scripts/exploration_summary.py` (laptop, CPU) rebuilds `results/exploration_summary.md` from the logged results: every run, what each exploration step showed, the comparison with TF-IDF, and the leakage checks.
 
 `--fold` is `screen`, `cv0`..`cv4`, `lopo<prompt_id>`, or `all`. Each epoch's adapter goes to `checkpoints/<run_id>/epoch_<n>/` (git-ignored, lost when the runtime resets). It is scored in a fresh process with `predict.py`'s code. One row per epoch goes to `results/experiments.csv`, and the detail and loss curve to `results/runs/<run_id>.json`.
+
+### Final model and test evaluation (Phase 5)
+
+```bash
+python scripts/calibrate.py                                        # laptop: CALIBRATION from CV out-of-fold predictions
+python scripts/train.py --config configs/final.yaml --fold all     # Colab T4: the submitted adapter, all 336 essays
+python scripts/package_adapter.py                                  # submission/model/ + model.zip + results/final_model.json
+python scripts/evaluate_test.py                                    # Colab: the ONE evaluation on the locked test set
+```
+
+`evaluate_test.py` is the only script that reads `data/splits/test.csv`, and it refuses to run twice. It writes `submission/dev_predictions.csv`, `results/test_metrics.json`, `results/figures/test_roc.png` and `results/test_misclassified.csv`. The adapter files are git-ignored, so copy `submission/model.zip` to Google Drive before the runtime resets.
 
 ### Colab setup
 

@@ -1,0 +1,6 @@
+# Phase 5: the submitted adapter. Same settings as 4a-qwen3-4b (chosen in results/exploration_summary.md),
+# trained on the whole train pool with --fold all for 3 epochs, seed 3407. Package epoch_3 with
+# scripts/package_adapter.py.
+base_model: Qwen/Qwen3-4B-Instruct-2507
+epochs: 3
+seed: 3407

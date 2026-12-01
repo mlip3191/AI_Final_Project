@@ -54,6 +54,14 @@ def test_ladder_configs_change_one_setting_from_the_4a_winner(path):
                        {"oversample_humans"}, {"strip_linebreaks"}]
 
 
+def test_final_config_is_the_chosen_config_in_predicts_input_format():
+    final = train.load_config(CONFIGS / "final.yaml")
+    assert final == train.load_config(CONFIGS / "4a-qwen3-4b.yaml")
+    assert train.input_format(final) == {"label_mode": predict.LABEL_MODE, "include_prompt": predict.INCLUDE_PROMPT,
+                                         "strip_linebreaks": predict.STRIP_LINEBREAKS}
+    assert final["base_model"] == predict.DEFAULT_BASE_MODEL
+
+
 def test_unknown_config_key_is_rejected(tmp_path):
     path = tmp_path / "bad.yaml"
     path.write_text("learning_rat: 1.0e-4\n")

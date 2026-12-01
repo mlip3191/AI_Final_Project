@@ -34,7 +34,10 @@ BASE_REVISIONS = {
 LABEL_MODE = "binary"  # "binary": A/B; "3class": A/B/C. Letter A always means entirely human-written.
 INCLUDE_PROMPT = True  # put the writing prompt in the input
 STRIP_LINEBREAKS = False  # collapse paragraph breaks into spaces
-CALIBRATION = {"a": 1.0, "b": 0.0}  # p_ai = sigmoid(a * logit_diff + b); identity until fitted on OOF predictions
+# p_ai = sigmoid(a * logit_diff + b) with the adapter, fit by scripts/calibrate.py on the CV out-of-fold predictions
+# of 4a-qwen3-4b epoch 3 (results/calibration.md). --base-only always uses IDENTITY: these describe the adapter.
+CALIBRATION = {"a": 1.0, "b": -0.1796875}
+IDENTITY = {"a": 1.0, "b": 0.0}
 P_CLIP = 1e-6
 THRESHOLD = 0.5
 
@@ -275,7 +278,8 @@ def main(argv=None) -> None:
     )
     if args.show_input and texts:
         log(f"rendered input for essay_id {df['essay_id'].iloc[0]}:\n{texts[0]}<<END OF INPUT>>")
-    p_ai = calibrate(logit_diff)
+    calibration = IDENTITY if adapter_dir is None else CALIBRATION
+    p_ai = calibrate(logit_diff, calibration)
     if not np.all(np.isfinite(p_ai)):
         raise RuntimeError("non-finite p_ai; check the model outputs (fp16 overflow?)")
     out = pd.DataFrame({
@@ -290,7 +294,7 @@ def main(argv=None) -> None:
     peak = f"{torch.cuda.max_memory_reserved() / 2**30:.2f} GiB" if torch.cuda.is_available() else "n/a"
     log(f"base model {base_model} @ {revision}")
     log(f"adapter {adapter_dir if adapter_dir is not None else 'none (--base-only)'}; label mode {LABEL_MODE}; "
-        f"include prompt {INCLUDE_PROMPT}; strip line breaks {STRIP_LINEBREAKS}; calibration {CALIBRATION}")
+        f"include prompt {INCLUDE_PROMPT}; strip line breaks {STRIP_LINEBREAKS}; calibration {calibration}")
     log(f"GPU {gpu}; peak memory reserved {peak}")
     log(f"{len(out)} rows ({n_truncated} truncated) in {time.perf_counter() - start:.1f} s "
         f"-> {args.output}")

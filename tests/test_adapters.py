@@ -64,6 +64,19 @@ def test_predict_cli_uses_the_adapter(patched, adapters, tmp_path):
     assert not np.allclose(with_adapter["p_ai"], base_only["p_ai"], atol=1e-4)
 
 
+def test_calibration_applies_to_the_adapter_only(patched, adapters, tmp_path, monkeypatch):
+    fitted = {"a": 1.0, "b": 3.0}
+    monkeypatch.setattr(predict, "CALIBRATION", fitted)
+    src, out = tmp_path / "input.csv", tmp_path / "out.csv"
+    df = essays(3)
+    df.to_csv(src, index=False)
+    for extra, adapter, calibration in [(["--base-only"], None, predict.IDENTITY), ([], adapters[0], fitted)]:
+        predict.main(["--model-dir", str(adapters[0]), "--input", str(src), "--output", str(out), *extra])
+        model, tokenizer = predict.load_model(TINY_MODEL, TINY_REVISION, adapter)
+        logit_diff, _, _ = predict.score_essays(model, tokenizer, df["prompt"], df["essay"], 2048, 4)
+        np.testing.assert_allclose(pd.read_csv(out)["p_ai"], predict.calibrate(logit_diff, calibration), atol=1e-5)
+
+
 def test_score_checkpoints_scores_each_adapter_like_predict(patched, adapters, tmp_path):
     src, out = tmp_path / "eval.csv", tmp_path / "scores.csv"
     essays(4).to_csv(src, index=False)
