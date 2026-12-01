@@ -1,18 +1,18 @@
 {
-  "packaged": "2026-12-01T18:59:36",
-  "run_id": "final-all-20261201-184427",
-  "checkpoint": "checkpoints/final-all-20261201-184427/epoch_3",
+  "packaged": "2026-12-01T22:04:05",
+  "run_id": "final-all-20261201-214707",
+  "checkpoint": "checkpoints/final-all-20261201-214707/epoch_3",
   "epoch": 3,
   "epochs_configured": 3,
   "fold": "all",
   "n_train": 336,
-  "training_git_commit": "5f8c723",
+  "training_git_commit": "8eb9ebc",
   "base_model": "Qwen/Qwen3-4B-Instruct-2507",
   "base_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
   "gpu": "Tesla T4",
   "compute_dtype": "fp16",
   "peak_train_mem_gib": 9.71,
-  "train_minutes": 10.34,
+  "train_minutes": 10.52,
   "input_format": {
     "label_mode": "binary",
     "include_prompt": true,
@@ -25,16 +25,16 @@
   "files": {
     "adapter_config.json": {
       "bytes": 1319,
-      "sha256": "4ac82536e48f0243f9e5abab2a4268446de4a50305d5f86667d937d99a7740e0"
+      "sha256": "740853f464ef59951efc03ab085eabe74b1b650a4edc217ac68649508428fb95"
     },
     "adapter_model.safetensors": {
       "bytes": 132187888,
-      "sha256": "d33361b86309c770309466171966bf00d3c71623775fbe2a25d870af48712737"
+      "sha256": "73ce6b8e015e6470eb0eac1da23c87a58ed81eddcc4de01f60e4620481a7fa86"
     }
   },
   "model_zip": {
-    "bytes": 122245963,
-    "sha256": "4fb914637ec195f763d8069f562a7e72ee33d91d16ff33b3544fe4b79c746317",
+    "bytes": 122240942,
+    "sha256": "feb2a70a41599ec4626c5592190d7cc7b081c843bdd4dc5730ab6785fb65fbfc",
     "contents": [
       "adapter_config.json",
       "adapter_model.safetensors"
