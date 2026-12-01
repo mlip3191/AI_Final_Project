@@ -1,6 +1,8 @@
 """The CPU-testable parts of scripts/train.py and scripts/run_sweep.py. Unsloth training itself runs in Colab."""
 import importlib.util
 import json
+import sys
+import types
 from pathlib import Path
 
 import pandas as pd
@@ -129,6 +131,14 @@ def test_collate_pads_right_and_masks_padding():
     assert batch["input_ids"].tolist() == [[5, 6, 7], [8, 0, 0]]
     assert batch["attention_mask"].tolist() == [[1, 1, 1], [1, 0, 0]]
     assert batch["labels"].tolist() == [[-100, -100, 7], [8, -100, -100]]
+
+
+def test_training_refuses_to_start_without_a_gpu(monkeypatch, tmp_path):
+    torch = pytest.importorskip("torch")
+    monkeypatch.setitem(sys.modules, "unsloth", types.ModuleType("unsloth"))  # Unsloth isn't installed on the laptop
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    with pytest.raises(SystemExit, match="No CUDA GPU"):
+        train.train_adapter(dict(train.DEFAULTS), pd.DataFrame(), tmp_path)
 
 
 def test_adapter_config_is_pointed_at_the_original_repo(tmp_path):

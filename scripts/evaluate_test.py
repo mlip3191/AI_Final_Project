@@ -257,11 +257,12 @@ def main(argv=None) -> dict:
 
     print(f"\nTest set: {results['n']} essays ({results['slices']['unseen_prompt']} unseen prompt, "
           f"{results['slices']['seen_prompt']} seen prompts)\n")
-    print(f"{'':28}{'AUC':>7}{'BA':>7}{'F1':>7}")
+    model_width, slice_width = (max(len(title) for title in titles.values()) + 2 for titles in (MODELS, SLICES))
+    print(f"{'':{model_width + slice_width}}{'AUC':>7}{'BA':>7}{'F1':>7}")
     for model, title in MODELS.items():
         for name, slice_title in SLICES.items():
             m = results["metrics"][model][name]
-            print(f"{title[:14]:14} {slice_title[:13]:13}{m['auc']:7.3f}{m['balanced_accuracy']:7.3f}"
+            print(f"{title:{model_width}}{slice_title:{slice_width}}{m['auc']:7.3f}{m['balanced_accuracy']:7.3f}"
                   f"{m['macro_f1']:7.3f}")
     print(f"\nFine-tuned confusion (overall): {results['metrics']['finetuned']['overall']['confusion']}")
     print(f"{len(wrong)} misclassified essays -> {MISCLASSIFIED_OUT}")

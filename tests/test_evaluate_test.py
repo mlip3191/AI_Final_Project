@@ -81,6 +81,12 @@ def test_dev_predictions_and_metrics_agree_exactly(sandbox):
     assert log["approach"].tolist() == ["test-evaluation"] * 2 and log["gpu"].tolist() == ["Tesla T4"] * 2
 
 
+def test_the_results_table_prints_full_titles(sandbox, capsys):
+    evaluate_test.main([])
+    out = capsys.readouterr().out
+    assert all(title in out for title in [*evaluate_test.MODELS.values(), *evaluate_test.SLICES.values()])
+
+
 def test_the_test_set_is_evaluated_only_once(sandbox):
     evaluate_test.main([])
     with pytest.raises(SystemExit, match="already been evaluated"):

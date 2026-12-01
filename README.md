@@ -66,6 +66,16 @@ python scripts/evaluate_test.py                                    # Colab: the 
 
 `evaluate_test.py` is the only script that reads `data/splits/test.csv`, and it refuses to run twice. It writes `submission/dev_predictions.csv`, `results/test_metrics.json`, `results/figures/test_roc.png` and `results/test_misclassified.csv`. The adapter files are git-ignored, so copy `submission/model.zip` to Google Drive before the runtime resets.
 
+### Submission files (Phase 6, laptop)
+
+```bash
+python scripts/make_prompt_examples.py   # submission/prompt_examples.jsonl: one train-pool essay per class, exact model input
+python scripts/make_requirements.py      # submission/requirements.txt: pinned from results/final_runtime_freeze.txt
+cp predict.py submission/predict.py      # tests/test_submission.py fails if the two ever differ
+```
+
+`make_requirements.py` refuses unless the freeze is from the runtime that trained the final adapter (its unsloth, torch, transformers and peft versions must match `results/runs/<final run>.json`). `dev_predictions.csv` comes from Phase 5's `evaluate_test.py`. `model.zip` is git-ignored and kept in Google Drive.
+
 ### Colab setup
 
 The repo is public, so cloning needs no token.

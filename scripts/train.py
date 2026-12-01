@@ -179,6 +179,8 @@ def train_adapter(cfg: dict, train_rows: pd.DataFrame, run_dir: Path) -> dict:
     """Fine-tune with Unsloth QLoRA, saving the adapter after every epoch. Returns training facts."""
     import unsloth  # noqa: F401  (Unsloth must be imported before transformers)
     import torch
+    if not torch.cuda.is_available():  # Unsloth would fall back to CPU and fail later
+        sys.exit("No CUDA GPU: in Colab, Runtime → Change runtime type → T4 GPU")
     from transformers import AutoTokenizer, Trainer, TrainerCallback, TrainingArguments
     from unsloth import FastLanguageModel, is_bfloat16_supported
 
