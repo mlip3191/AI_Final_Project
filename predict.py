@@ -26,6 +26,8 @@ DEFAULT_BASE_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
 # Pinned commits of base models (and their tokenizers). Any other base model needs --base-revision.
 BASE_REVISIONS = {
     "Qwen/Qwen3-4B-Instruct-2507": "cdbee75f17c01a7cc42f958dc650907174af0554",
+    "Qwen/Qwen3-8B": "b968826d9c46dd6066d109eabc6255188de91218",
+    "microsoft/Phi-4-mini-instruct": "cfbefacb99257ffa30c83adab238a50856ac3083",
 }
 
 LABEL_MODE = "binary"  # "binary": A/B; "3class": A/B/C. Letter A always means entirely human-written.
@@ -124,8 +126,8 @@ def answer_token_ids(tokenizer, label_mode: str = LABEL_MODE) -> list:
     return ids
 
 
-def calibrate(logit_diff: np.ndarray) -> np.ndarray:
-    p_ai = 1.0 / (1.0 + np.exp(-(CALIBRATION["a"] * logit_diff + CALIBRATION["b"])))
+def calibrate(logit_diff: np.ndarray, calibration: dict = CALIBRATION) -> np.ndarray:
+    p_ai = 1.0 / (1.0 + np.exp(-(calibration["a"] * logit_diff + calibration["b"])))
     return np.clip(p_ai, P_CLIP, 1 - P_CLIP)
 
 
@@ -150,6 +152,18 @@ def score_texts(model, tokenizer, texts: list, lengths: list, letter_ids: list, 
         diff = torch.logsumexp(letter_logits[:, 1:], dim=1) - letter_logits[:, 0]
         diffs[rows] = diff.cpu().numpy()
     return diffs
+
+
+def score_essays(model, tokenizer, prompts, essays, max_length: int, batch_size: int, label_mode: str = LABEL_MODE):
+    """The whole scoring path from raw prompt/essay strings: returns (raw logit_diff, rendered texts, n truncated)."""
+    tokenizer.padding_side = "left"
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    fitted = [fit_input(tokenizer, p, e, max_length, label_mode) for p, e in zip(prompts, essays)]
+    texts = [text for text, _, _ in fitted]
+    letter_ids = answer_token_ids(tokenizer, label_mode)
+    logit_diff = score_texts(model, tokenizer, texts, [n for _, n, _ in fitted], letter_ids, batch_size)
+    return logit_diff, texts, sum(truncated for _, _, truncated in fitted)
 
 
 def load_model(base_model: str, revision: str, adapter_dir):
@@ -218,21 +232,16 @@ def main(argv=None) -> None:
     prompts = df["prompt"] if "prompt" in df.columns else pd.Series([""] * len(df))
 
     model, tokenizer = load_model(base_model, revision, adapter_dir)
-    tokenizer.padding_side = "left"
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
-    letter_ids = answer_token_ids(tokenizer)
-
-    fitted = [fit_input(tokenizer, p, e, args.max_length) for p, e in zip(prompts, df["essay"])]
-    texts = [text for text, _, _ in fitted]
-    if args.show_input and texts:
-        log(f"rendered input for essay_id {df['essay_id'].iloc[0]}:\n{texts[0]}<<END OF INPUT>>")
 
     import torch
 
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
-    logit_diff = score_texts(model, tokenizer, texts, [n for _, n, _ in fitted], letter_ids, args.batch_size)
+    logit_diff, texts, n_truncated = score_essays(
+        model, tokenizer, prompts, df["essay"], args.max_length, args.batch_size
+    )
+    if args.show_input and texts:
+        log(f"rendered input for essay_id {df['essay_id'].iloc[0]}:\n{texts[0]}<<END OF INPUT>>")
     p_ai = calibrate(logit_diff)
     if not np.all(np.isfinite(p_ai)):
         raise RuntimeError("non-finite p_ai; check the model outputs (fp16 overflow?)")
@@ -250,7 +259,7 @@ def main(argv=None) -> None:
     log(f"adapter {adapter_dir if adapter_dir is not None else 'none (--base-only)'}; label mode {LABEL_MODE}; "
         f"calibration {CALIBRATION}")
     log(f"GPU {gpu}; peak memory reserved {peak}")
-    log(f"{len(out)} rows ({sum(t for _, _, t in fitted)} truncated) in {time.perf_counter() - start:.1f} s "
+    log(f"{len(out)} rows ({n_truncated} truncated) in {time.perf_counter() - start:.1f} s "
         f"-> {args.output}")
 
 

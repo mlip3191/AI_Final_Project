@@ -38,6 +38,10 @@ python predict.py --model-dir model/ --input evaluation.csv --output predictions
 
 Add `--base-only` to score with the base model alone (no adapter), and `--show-input` to print the first essay's exact model input. Needs a CUDA GPU.
 
+### Zero-shot screen (Colab, T4)
+
+`python scripts/zero_shot_screen.py` scores each candidate base model, with no adapter, on the 68-essay screening validation split. It logs to `results/experiments.csv` and writes `results/zero_shot_screen.md`. Use `--models <id> ...` to re-run a subset.
+
 ### Colab setup
 
 The repo is public, so cloning needs no token.

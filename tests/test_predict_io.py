@@ -11,8 +11,6 @@ import pytest
 
 import predict
 
-TINY_MODEL = "trl-internal-testing/tiny-Qwen3ForCausalLM"
-TINY_REVISION = "92ee0a3c801d3ffbec16626c3b9f5fe60e778253"
 OUTPUT_COLUMNS = ["essay_id", "predicted_label", "p_ai"]
 # ids that a float or int parse would change
 ESSAY_IDS = ["007", "421", "abc-1", "3.0", "1e3"]
@@ -25,17 +23,6 @@ def essays(n: int) -> pd.DataFrame:
         "prompt": ["Describe the parts of a computer network."] * n,
         "essay": [("Networks connect computers. " * (5 + 7 * i)).strip() + "\r\n\r\nThe end." for i in range(n)],
     })
-
-
-@pytest.fixture(scope="module")
-def tiny():
-    torch = pytest.importorskip("torch")
-    from transformers import AutoModelForCausalLM, AutoTokenizer
-
-    tokenizer = AutoTokenizer.from_pretrained(TINY_MODEL, revision=TINY_REVISION)
-    model = AutoModelForCausalLM.from_pretrained(TINY_MODEL, revision=TINY_REVISION, dtype=torch.float32)
-    model.eval()
-    return model, tokenizer
 
 
 @pytest.fixture
