@@ -1,0 +1,4 @@
+# Step 4e: LoRA rank 8 (alpha kept at 2 x rank). One change from 4a-qwen3-4b (rank 16).
+base_model: Qwen/Qwen3-4B-Instruct-2507
+lora_r: 8
+lora_alpha: 16

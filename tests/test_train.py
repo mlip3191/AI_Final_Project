@@ -46,6 +46,14 @@ def test_step_4a_configs_load_with_pinned_base_models():
     assert bases == {"Qwen/Qwen3-4B-Instruct-2507", "Qwen/Qwen3-8B", "microsoft/Phi-4-mini-instruct"}
 
 
+@pytest.mark.parametrize("path", sorted(CONFIGS.glob("4[b-g]-*.yaml")), ids=lambda p: p.stem)
+def test_ladder_configs_change_one_setting_from_the_4a_winner(path):
+    baseline = train.load_config(CONFIGS / "4a-qwen3-4b.yaml")
+    changed = {key for key, value in train.load_config(path).items() if value != baseline[key]}
+    assert changed in [{"label_mode"}, {"include_prompt"}, {"learning_rate"}, {"lora_r", "lora_alpha"},
+                       {"oversample_humans"}, {"strip_linebreaks"}]
+
+
 def test_unknown_config_key_is_rejected(tmp_path):
     path = tmp_path / "bad.yaml"
     path.write_text("learning_rat: 1.0e-4\n")

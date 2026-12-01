@@ -13,6 +13,7 @@ MBAX 6418 final exam. Fine-tune an open-weight LLM with Unsloth (QLoRA) to class
 | `data/splits/` | Train pool, locked test set, fold assignments |
 | `src/` | Shared library code |
 | `scripts/` | Runnable steps (splits, baselines, training, evaluation) |
+| `configs/` | One YAML per training run, named by exploration step; each 4b–4g config changes one setting from `4a-qwen3-4b` |
 | `notebooks/` | Colab notebooks, including `submission.ipynb` |
 | `results/` | `experiments.csv`, metrics, figures |
 | `submission/` | The six deliverable files |
