@@ -1,0 +1,58 @@
+{
+  "source": "data/splits/trainpool.csv",
+  "n_essays": 336,
+  "binary_label_share_ai": 0.673,
+  "by_label": {
+    "Human-Written": {
+      "n": 110,
+      "words_mean": 322.7,
+      "words_sd": 35.2,
+      "words_min": 300,
+      "words_max": 564,
+      "line_breaks_mean": 1.33,
+      "line_breaks_median": 0.0,
+      "share_no_line_breaks": 0.691,
+      "tokens_mean": 364.8,
+      "tokens_max": 693
+    },
+    "AI-Written": {
+      "n": 65,
+      "words_mean": 397.1,
+      "words_sd": 83.7,
+      "words_min": 302,
+      "words_max": 717,
+      "line_breaks_mean": 10.62,
+      "line_breaks_median": 9.0,
+      "share_no_line_breaks": 0.277,
+      "tokens_mean": 476.7,
+      "tokens_max": 862
+    },
+    "Human-and-AI-Written": {
+      "n": 161,
+      "words_mean": 356.5,
+      "words_sd": 85.2,
+      "words_min": 300,
+      "words_max": 933,
+      "line_breaks_mean": 6.22,
+      "line_breaks_median": 3.0,
+      "share_no_line_breaks": 0.354,
+      "tokens_mean": 420.6,
+      "tokens_max": 1056
+    }
+  },
+  "tokens": {
+    "tokenizer": "Qwen/Qwen3-4B-Instruct-2507",
+    "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+    "counted": "essay text only, newlines normalized, no special tokens or chat template",
+    "max": 1056,
+    "p99": 775.9,
+    "mean": 413.2,
+    "n_over_max_length": 0
+  },
+  "figures": [
+    "label_by_prompt.png",
+    "word_count_by_label.png",
+    "line_breaks_by_label.png",
+    "token_length.png"
+  ]
+}

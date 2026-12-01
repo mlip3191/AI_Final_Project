@@ -1,0 +1,31 @@
+{
+  "seed": 42,
+  "held_out_prompt_id": "1",
+  "held_out_prompt": "What are the basic components of a computer network? Describe each component and the role it plays as part of a computer network.",
+  "seen_prompt_test_fraction": 0.12,
+  "screen_val_fraction": 0.2,
+  "n_folds": 5,
+  "stratify_on": "prompt_id x label",
+  "sizes": {
+    "development": 431,
+    "test": 95,
+    "test_unseen_prompt": 49,
+    "test_seen_prompt": 46,
+    "trainpool": 336,
+    "screen_train": 268,
+    "screen_val": 68,
+    "cv_folds": [
+      68,
+      67,
+      67,
+      67,
+      67
+    ]
+  },
+  "md5": {
+    "development.csv": "89737e36d4f0dfff357949bea0df0d05",
+    "test.csv": "fcb8ff5144319717fdf4c4ee6335ee4b",
+    "trainpool.csv": "26ab2244358859218035167c29636a63",
+    "folds.csv": "8610e6874d907351f116e0aba9b74389"
+  }
+}
