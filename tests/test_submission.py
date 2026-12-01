@@ -19,3 +19,8 @@ def test_submitted_notebook_ran_the_generated_code_without_errors():
     assert ["".join(cell["source"]) for cell in executed] == ["".join(cell["source"]) for cell in generated]
     assert all(cell["execution_count"] for cell in executed)
     assert not [output for cell in executed for output in cell["outputs"] if output["output_type"] == "error"]
+
+
+def test_submitted_notebook_has_no_todo_left():
+    cells = json.loads((ROOT / "submission" / "submission.ipynb").read_text(encoding="utf-8"))["cells"]
+    assert not [i for i, cell in enumerate(cells) if "TODO (your words)" in "".join(cell["source"])]
