@@ -51,6 +51,8 @@ python scripts/train.py --config configs/4a-qwen3-4b.yaml --fold screen         
 python scripts/run_sweep.py --configs configs/4a-*.yaml --folds screen            # several runs + leaderboard
 ```
 
+`python scripts/exploration_summary.py` (laptop, CPU) rebuilds `results/exploration_summary.md` from the logged results: every run, what each exploration step showed, the comparison with TF-IDF, and the leakage checks.
+
 `--fold` is `screen`, `cv0`..`cv4`, `lopo<prompt_id>`, or `all`. Each epoch's adapter goes to `checkpoints/<run_id>/epoch_<n>/` (git-ignored, lost when the runtime resets). It is scored in a fresh process with `predict.py`'s code. One row per epoch goes to `results/experiments.csv`, and the detail and loss curve to `results/runs/<run_id>.json`.
 
 ### Colab setup
