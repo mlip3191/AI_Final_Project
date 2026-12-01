@@ -12,13 +12,21 @@ COLUMNS = [
 ]
 
 
+CODE_PATHS = ["predict.py", "src", "scripts", "configs"]
+
+
 def git_commit() -> str:
-    """Short HEAD hash, with -dirty if code outside results/ has uncommitted changes."""
+    """Short HEAD hash, with -dirty if a tracked file outside results/ is modified or a code folder has new files.
+
+    Untracked files elsewhere, such as caches libraries write into the working directory, can't change what ran,
+    so they don't count.
+    """
     def git(*args):
         return subprocess.run(["git", *args], cwd=config.REPO_ROOT, capture_output=True, text=True).stdout.strip()
 
     sha = git("rev-parse", "--short", "HEAD") or "unknown"
-    dirty = git("status", "--porcelain", "--", ".", ":!results")
+    dirty = (git("status", "--porcelain", "--untracked-files=no", "--", ".", ":!results")
+             or git("status", "--porcelain", "--untracked-files=all", "--", *CODE_PATHS))
     return sha + ("-dirty" if dirty else "")
 
 
