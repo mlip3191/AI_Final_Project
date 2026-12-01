@@ -27,7 +27,16 @@ Code is written and committed on a laptop. GPU work runs in Google Colab: the no
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
+python -m pytest tests   # CPU only; a tiny random model stands in for the 4-bit base model
 ```
+
+### Prediction
+
+```bash
+python predict.py --model-dir model/ --input evaluation.csv --output predictions.csv
+```
+
+Add `--base-only` to score with the base model alone (no adapter), and `--show-input` to print the first essay's exact model input. Needs a CUDA GPU.
 
 ### Colab setup
 

@@ -22,6 +22,8 @@ Work one phase of docs/PLAN.md §4 at a time and stop at the end of each phase s
 
 - `data/development.csv`: the 431 labeled essays (`essay_id, prompt_id, prompt, essay, label, binary_label`).
 - `data/splits/`: train pool, locked test set, fold assignments.
+- `predict.py`: the standalone inference CLI and the single source of the input format (`build_messages`, `render_input`) and scoring method. It must never import `src/`.
 - `src/`: shared library code. `scripts/`: runnable steps. `notebooks/`: Colab notebooks.
+- `tests/`: pytest, runs on CPU (`.venv/bin/python -m pytest tests`); a tiny random Qwen3 stands in for the 4-bit model.
 - `results/`: experiment log, metrics, figures. `submission/`: the six deliverables.
 - GPU work runs in Colab (the notebook clones this repo); see README.md.

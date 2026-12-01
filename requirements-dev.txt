@@ -1,6 +1,9 @@
-# Local (CPU) work: splits, EDA, classical baselines.
+# Local (CPU) work: splits, EDA, classical baselines, tests.
 # GPU dependencies are pinned separately in submission/requirements.txt (Phase 6).
 pandas
 scikit-learn
 matplotlib
-transformers  # tokenizer only, for EDA token lengths
+transformers  # tokenizer and chat template; tests also run a tiny model on CPU
+jinja2        # needed by apply_chat_template
+torch         # CPU build, for tests only
+pytest
