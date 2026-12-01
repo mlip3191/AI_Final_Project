@@ -13,6 +13,26 @@ env/
 # Jupyter
 .ipynb_checkpoints/
 
+# Model weights and checkpoints
+checkpoints/
+outputs/
+model/
+submission/model/
+submission/model.zip
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.gguf
+
+# Hugging Face, Unsloth and experiment-tracker caches
+.cache/
+hf_cache/
+huggingface/
+unsloth_compiled_cache/
+wandb/
+
 # Secrets
 .env
 .env.*

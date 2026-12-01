@@ -1,0 +1,27 @@
+# CLAUDE.md
+
+Individual MBA final exam (MBAX 6418): fine-tune an open-weight LLM with Unsloth to classify essays as entirely human-written (0) or AI-involved (1), outputting `predicted_label` and `p_ai`.
+
+**docs/PLAN.md is the source of truth for design decisions.** Follow it; if a task conflicts with it or it doesn't cover something, ask before deciding.
+
+Work one phase of docs/PLAN.md §4 at a time and stop at the end of each phase so the user can run that phase's checks.
+
+## Non-negotiable rules
+
+- **Inputs.** Only the essay text and (optionally) the writing prompt are model inputs. `essay_id` and `prompt_id` are never features.
+- **Target and output.** The target is `binary_label`. `predicted_label = 1` if and only if `p_ai >= 0.5`. `p_ai` must be finite and in [0, 1].
+- **Locked test set.** `data/splits/test.csv` is LOCKED: no training, tuning, calibration, or model selection may read it. Only `scripts/evaluate_test.py` and the final test-evaluation section of the submission notebook may.
+- **Compute.** Fine-tuning must use Unsloth. Training and inference must each fit in ~14 GiB on one GPU (Colab T4), with no CPU or NVMe offloading.
+- **Submission is exactly six files:** `submission.ipynb`, `model.zip` (ONLY `adapter_model.safetensors` + `adapter_config.json`), `predict.py`, `requirements.txt`, `dev_predictions.csv`, `prompt_examples.jsonl`.
+- **`predict.py` CLI:** `python predict.py --model-dir model/ --input evaluation.csv --output predictions.csv`. Input columns: `essay_id, prompt_id, prompt, essay`. Output EXACTLY `essay_id, predicted_label, p_ai`, one row per input row, ids preserved unchanged.
+- **Experiment log.** Every experiment appends a row to `results/experiments.csv` with: run_id, date, git commit, base model + revision, config, seed, GPU, peak memory GiB, train minutes, split/CV scheme, AUC, balanced accuracy, macro-F1, notes.
+- **Integrity.** Seeds fixed everywhere. Never fabricate or hand-edit metrics.
+- **Public repo.** The repo is public by the user's choice. Never commit tokens or secrets, and never print them in notebook output.
+
+## Layout
+
+- `data/development.csv`: the 431 labeled essays (`essay_id, prompt_id, prompt, essay, label, binary_label`).
+- `data/splits/`: train pool, locked test set, fold assignments.
+- `src/`: shared library code. `scripts/`: runnable steps. `notebooks/`: Colab notebooks.
+- `results/`: experiment log, metrics, figures. `submission/`: the six deliverables.
+- GPU work runs in Colab (the notebook clones this repo); see README.md.

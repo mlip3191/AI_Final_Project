@@ -1,0 +1,5 @@
+# Local (CPU) work: splits, EDA, classical baselines.
+# GPU dependencies are pinned separately in submission/requirements.txt (Phase 6).
+pandas
+scikit-learn
+matplotlib

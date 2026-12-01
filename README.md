@@ -1,16 +1,69 @@
-# AI Final Project
+# AI Final Project: AI-Detector Fine-Tune
 
-Final project for the AI course.
+MBAX 6418 final exam. Fine-tune an open-weight LLM with Unsloth (QLoRA) to classify an essay as entirely human-written (0) or AI-involved (1), outputting `predicted_label` and `p_ai`.
 
-## Setup
+- Full plan and design decisions: [docs/PLAN.md](docs/PLAN.md)
+- Rules every Claude Code session follows: [CLAUDE.md](CLAUDE.md)
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `data/development.csv` | 431 labeled essays |
+| `data/splits/` | Train pool, locked test set, fold assignments |
+| `src/` | Shared library code |
+| `scripts/` | Runnable steps (splits, baselines, training, evaluation) |
+| `notebooks/` | Colab notebooks, including `submission.ipynb` |
+| `results/` | `experiments.csv`, metrics, figures |
+| `submission/` | The six deliverable files |
+
+## Workflow
+
+Code is written and committed on a laptop. GPU work runs in Google Colab: the notebook clones this repo, runs on a T4, writes outputs into `results/`, and pushes them back.
+
+### Local setup
 
 ```bash
-git clone https://github.com/mlip3191/AI_Final_Project.git
-cd AI_Final_Project
 python3 -m venv .venv
 source .venv/bin/activate
+pip install -r requirements-dev.txt
 ```
 
-## Usage
+### Colab setup
 
-_To be added._
+The repo is public, so cloning needs no token.
+
+1. Set **Runtime → Change runtime type → T4 GPU**.
+2. Run this first cell:
+
+```python
+import os
+if not os.path.exists("/content/AI_Final_Project"):
+    !git clone https://github.com/mlip3191/AI_Final_Project.git /content/AI_Final_Project
+%cd /content/AI_Final_Project
+!git pull
+!nvidia-smi
+```
+
+Use a T4 for the final training run and the final notebook execution so the reported GPU, peak memory and training time are honest against the ~14 GiB limit. A faster GPU is fine for exploration sweeps; every run logs which GPU it used.
+
+### Saving results from Colab
+
+Outputs land in `results/` inside the Colab clone. Commit and push them before the runtime shuts down. Pushing needs a token:
+
+1. Create a GitHub fine-grained personal access token with **Contents: read and write** on this repo only.
+2. In Colab, open **Secrets** (key icon in the left sidebar), add it as `GITHUB_TOKEN`, and enable notebook access.
+
+The token is used only at push time and never stored in the clone or printed. Because the repo is public, never print it in a cell whose output gets committed.
+
+```python
+from google.colab import userdata
+token = userdata.get("GITHUB_TOKEN")
+!git config user.name "<your name>"
+!git config user.email "<your GitHub email>"
+!git add results/
+!git commit -m "Results from Colab run"
+!git push https://{token}@github.com/mlip3191/AI_Final_Project.git HEAD:main
+```
+
+Then run `git pull` on the laptop. If you'd rather not create a token, download `results/` (or save it to Google Drive) and commit from the laptop instead. Model weights and checkpoints are git-ignored; save any adapter you need to keep to Google Drive.
