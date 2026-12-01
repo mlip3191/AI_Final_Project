@@ -1,0 +1,99 @@
+{
+  "run_id": "tfidf-word12-lopo-20261130-192426",
+  "split_scheme": "trainpool leave-one-prompt-out",
+  "config": {
+    "features": {
+      "analyzer": "word",
+      "ngram_range": [
+        1,
+        2
+      ],
+      "sublinear_tf": true,
+      "min_df": 2
+    },
+    "classifier": {
+      "class_weight": "balanced",
+      "C": 1.0,
+      "max_iter": 5000,
+      "random_state": 42
+    },
+    "input": "essay text only, newlines normalized"
+  },
+  "per_fold": [
+    {
+      "fold": "2",
+      "n": 39,
+      "auc": 0.8796296296296297,
+      "balanced_accuracy": 0.837962962962963,
+      "macro_f1": 0.8458498023715415
+    },
+    {
+      "fold": "3",
+      "n": 51,
+      "auc": 0.84375,
+      "balanced_accuracy": 0.7541118421052632,
+      "macro_f1": 0.7386677177769019
+    },
+    {
+      "fold": "4",
+      "n": 51,
+      "auc": 0.9409090909090909,
+      "balanced_accuracy": 0.8545454545454545,
+      "macro_f1": 0.7831837505904582
+    },
+    {
+      "fold": "5",
+      "n": 52,
+      "auc": 0.9880059970014993,
+      "balanced_accuracy": 0.9310344827586207,
+      "macro_f1": 0.922962962962963
+    },
+    {
+      "fold": "6",
+      "n": 44,
+      "auc": 0.9476584022038568,
+      "balanced_accuracy": 0.8787878787878788,
+      "macro_f1": 0.8362282878411911
+    },
+    {
+      "fold": "7",
+      "n": 56,
+      "auc": 0.9090909090909091,
+      "balanced_accuracy": 0.8596256684491979,
+      "macro_f1": 0.8379942140790742
+    },
+    {
+      "fold": "8",
+      "n": 43,
+      "auc": 0.9462365591397849,
+      "balanced_accuracy": 0.8064516129032258,
+      "macro_f1": 0.7133333333333334
+    }
+  ],
+  "mean_over_folds": {
+    "auc": 0.922182941139253,
+    "balanced_accuracy": 0.8460742717875148,
+    "macro_f1": 0.8111742955650662
+  },
+  "sd_over_folds": {
+    "auc": 0.04838186799301277,
+    "balanced_accuracy": 0.05573247964009381,
+    "macro_f1": 0.07148383944397468
+  },
+  "pooled_oof": {
+    "auc": 0.912912308930008,
+    "balanced_accuracy": 0.8483507642799678,
+    "macro_f1": 0.8175485900460623
+  },
+  "pooled_oof_confusion": {
+    "tn": 100,
+    "fp": 10,
+    "fn": 48,
+    "tp": 178
+  },
+  "pooled_oof_accuracy_by_label": {
+    "AI-Written": 0.9538461538461539,
+    "Human-Written": 0.9090909090909091,
+    "Human-and-AI-Written": 0.7204968944099379
+  }
+}
