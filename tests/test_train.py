@@ -141,7 +141,10 @@ def test_sweep_expands_folds_and_ranks_by_validation_auc():
              "val": {"auc": auc, "balanced_accuracy": 0.8, "macro_f1": 0.7}} for e, auc in enumerate(aucs)]}
 
     table = run_sweep.leaderboard([detail("a", "cv0", [0.90, 0.92]), detail("a", "cv1", [0.80, 0.96]),
-                                   detail("b", "cv0", [0.93])])
-    assert list(zip(table["config"], table["epoch"])) == [("a", 2), ("b", 1), ("a", 1)]
-    assert table.loc[0, "val_auc"] == pytest.approx(0.94) and table.loc[0, "folds"] == 2
-    assert "0.940 ± 0.028" in run_sweep.format_table(table)
+                                   detail("b", "cv0", [0.93]), detail("a", "lopo2", [0.70, 0.75]),
+                                   detail("a", "lopo3", [0.60, 0.65])])
+    assert list(zip(table["config"], table["scheme"], table["epoch"])) == [
+        ("a", "cv", 2), ("b", "cv", 1), ("a", "cv", 1), ("a", "lopo", 2), ("a", "lopo", 1)]
+    assert table.loc[0, "val_auc"] == pytest.approx(0.94) and table.loc[0, "folds"] == 2  # lopo folds kept apart
+    assert table.loc[3, "val_auc"] == pytest.approx(0.70) and table.loc[3, "folds"] == 2
+    assert "| a | cv | 2 | 2 | 0.940 ± 0.028 |" in run_sweep.format_table(table)

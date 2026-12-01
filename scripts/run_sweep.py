@@ -3,12 +3,14 @@
     python scripts/run_sweep.py --configs configs/4a-*.yaml --folds screen
 
 --folds takes screen, all, cv (= cv0..cv4), lopo (= one fold per train-pool prompt), or explicit names such as
-cv2 or lopo5. The leaderboard has one line per config and epoch, sorted by validation AUC, with balanced
-accuracy and macro-F1 alongside (mean and sd over folds when there are several). It is also saved to
-results/sweeps/sweep-<timestamp>.md.
+cv2 or lopo5. The leaderboard has one line per config, fold scheme (screen, cv, lopo) and epoch, sorted by
+validation AUC within each scheme, with balanced accuracy and macro-F1 alongside (mean and sd over the scheme's
+folds). Schemes are never averaged together: leave-one-prompt-out measures unseen prompts, CV does not.
+The leaderboard is also saved to results/sweeps/sweep-<timestamp>.md.
 """
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime
@@ -37,13 +39,14 @@ def expand_folds(folds: list, prompts: list) -> list:
 
 
 def leaderboard(details: list) -> pd.DataFrame:
-    """One line per (config, epoch): validation metrics averaged over folds, plus train-sample AUC and cost."""
+    """One line per (config, scheme, epoch): validation metrics averaged over the scheme's folds, train AUC, cost."""
     rows = []
     for detail in details:
         for epoch in detail["epochs"]:
             val = epoch.get("val", {})
             rows.append({
-                "config": detail["config_name"], "epoch": epoch["epoch"], "fold": detail["fold"],
+                "config": detail["config_name"], "scheme": re.sub(r"\d+$", "", detail["fold"]), "epoch": epoch["epoch"],
+                "fold": detail["fold"],
                 **{f"val_{m}": val.get(m, float("nan")) for m in METRICS},
                 "train_auc": epoch["train_sample"]["auc"],
                 "peak_gib": detail["peak_train_mem_gib"], "train_min": epoch["train_minutes"],
@@ -51,25 +54,26 @@ def leaderboard(details: list) -> pd.DataFrame:
     if not rows:
         return pd.DataFrame()
     df = pd.DataFrame(rows)
-    grouped = df.groupby(["config", "epoch"])
+    grouped = df.groupby(["config", "scheme", "epoch"])
     table = grouped[[f"val_{m}" for m in METRICS] + ["train_auc"]].mean()
     for m in METRICS:
         table[f"val_{m}_sd"] = grouped[f"val_{m}"].std()
     table["folds"] = grouped.size()
     table["peak_gib"] = grouped["peak_gib"].max()
     table["train_min"] = grouped["train_min"].mean()
-    return table.sort_values("val_auc", ascending=False).reset_index()
+    return table.reset_index().sort_values(["scheme", "val_auc"], ascending=[True, False], ignore_index=True)
 
 
 def format_table(table: pd.DataFrame) -> str:
-    lines = ["| Config | Epoch | Folds | Val AUC | Val BA | Val F1 | Train AUC | Peak GiB | Train min |",
-             "|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| Config | Scheme | Epoch | Folds | Val AUC | Val BA | Val F1 | Train AUC | Peak GiB | Train min |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     for row in table.itertuples(index=False):
         def cell(m):
             mean, sd = getattr(row, f"val_{m}"), getattr(row, f"val_{m}_sd")
             return f"{mean:.3f}" if pd.isna(sd) else f"{mean:.3f} ± {sd:.3f}"
-        lines.append(f"| {row.config} | {row.epoch} | {row.folds} | {cell('auc')} | {cell('balanced_accuracy')} "
-                     f"| {cell('macro_f1')} | {row.train_auc:.3f} | {row.peak_gib:.2f} | {row.train_min:.1f} |")
+        lines.append(f"| {row.config} | {row.scheme} | {row.epoch} | {row.folds} | {cell('auc')} "
+                     f"| {cell('balanced_accuracy')} | {cell('macro_f1')} | {row.train_auc:.3f} | {row.peak_gib:.2f} "
+                     f"| {row.train_min:.1f} |")
     return "\n".join(lines)
 
 
