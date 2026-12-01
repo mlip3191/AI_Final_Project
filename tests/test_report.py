@@ -123,10 +123,20 @@ def test_base_rate_arithmetic():
     assert "50% (this test set)" in table.index
 
 
-def test_phase5_comparison_of_the_phase5_files_shows_no_change():
-    table = report.compare_with_phase5()  # the committed files are still Phase 5's on the laptop
+def test_phase5_comparison_of_the_phase5_files_shows_no_change(tmp_path, monkeypatch):
+    for name, path in {"DEV_PREDICTIONS": "submission/dev_predictions.csv",
+                       "FINAL_MODEL": "results/final_model.json"}.items():
+        copy = tmp_path / path.split("/")[-1]
+        copy.write_text(report.git_show(report.PHASE5_COMMIT, path))
+        monkeypatch.setattr(report, name, copy)
+    table = report.compare_with_phase5()
     assert table.loc["Largest change in fine-tuned p_ai", "This notebook"] == "0.0000"
     assert table.loc["Essays whose fine-tuned label changed", "This notebook"] == "0"
+    dev = pd.read_csv(report.DEV_PREDICTIONS, dtype={"essay_id": str})
+    dev.loc[0, "predicted_label_finetuned"] = 1 - dev.loc[0, "predicted_label_finetuned"]
+    dev.to_csv(report.DEV_PREDICTIONS, index=False)
+    flipped = report.compare_with_phase5().loc["Essays whose fine-tuned label changed", "This notebook"]
+    assert flipped == f"1 ['{dev.loc[0, 'essay_id']}']"
 
 
 def test_demo_essay_is_a_train_pool_essay_in_evaluation_format():
