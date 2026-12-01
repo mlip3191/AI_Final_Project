@@ -1,0 +1,159 @@
+{
+  "evaluated": "2026-12-01T19:33:41",
+  "git_commit": "5f8c723",
+  "test_csv_md5": "fcb8ff5144319717fdf4c4ee6335ee4b",
+  "n": 95,
+  "slices": {
+    "seen_prompt": 46,
+    "unseen_prompt": 49
+  },
+  "adapter": {
+    "run_id": "final-all-20261201-184427",
+    "epoch": 3,
+    "sha256": "d33361b86309c770309466171966bf00d3c71623775fbe2a25d870af48712737"
+  },
+  "calibration": {
+    "base": {
+      "a": 1.0,
+      "b": 0.0
+    },
+    "finetuned": {
+      "a": 1.0,
+      "b": -0.1796875
+    }
+  },
+  "predict_log": {
+    "base": [
+      "[predict] base model Qwen/Qwen3-4B-Instruct-2507 @ cdbee75f17c01a7cc42f958dc650907174af0554",
+      "[predict] adapter none (--base-only); label mode binary; include prompt True; strip line breaks False; calibration {'a': 1.0, 'b': 0.0}",
+      "[predict] GPU Tesla T4; peak memory reserved 2.86 GiB",
+      "[predict] 95 rows (0 truncated) in 69.4 s -> /tmp/tmpwx6nnibe/base.csv"
+    ],
+    "finetuned": [
+      "[predict] base model Qwen/Qwen3-4B-Instruct-2507 @ cdbee75f17c01a7cc42f958dc650907174af0554",
+      "[predict] adapter /content/AI_Final_Project/submission/model; label mode binary; include prompt True; strip line breaks False; calibration {'a': 1.0, 'b': -0.1796875}",
+      "[predict] GPU Tesla T4; peak memory reserved 3.48 GiB",
+      "[predict] 95 rows (0 truncated) in 79.3 s -> /tmp/tmpwx6nnibe/finetuned.csv"
+    ]
+  },
+  "metrics": {
+    "base": {
+      "overall": {
+        "n": 95,
+        "n_human": 28,
+        "n_ai_involved": 67,
+        "auc": 0.2505330490405117,
+        "balanced_accuracy": 0.3158315565031983,
+        "macro_f1": 0.2822222222222222,
+        "confusion": {
+          "tn": 11,
+          "fp": 17,
+          "fn": 51,
+          "tp": 16
+        },
+        "accuracy_by_label": {
+          "AI-Written": 0.0,
+          "Human-Written": 0.39285714285714285,
+          "Human-and-AI-Written": 0.2962962962962963
+        }
+      },
+      "seen_prompt": {
+        "n": 46,
+        "n_human": 15,
+        "n_ai_involved": 31,
+        "auc": 0.24301075268817204,
+        "balanced_accuracy": 0.2967741935483871,
+        "macro_f1": 0.2608695652173913,
+        "confusion": {
+          "tn": 6,
+          "fp": 9,
+          "fn": 25,
+          "tp": 6
+        },
+        "accuracy_by_label": {
+          "AI-Written": 0.0,
+          "Human-Written": 0.4,
+          "Human-and-AI-Written": 0.2727272727272727
+        }
+      },
+      "unseen_prompt": {
+        "n": 49,
+        "n_human": 13,
+        "n_ai_involved": 36,
+        "auc": 0.24145299145299148,
+        "balanced_accuracy": 0.33119658119658124,
+        "macro_f1": 0.2988215488215488,
+        "confusion": {
+          "tn": 5,
+          "fp": 8,
+          "fn": 26,
+          "tp": 10
+        },
+        "accuracy_by_label": {
+          "AI-Written": 0.0,
+          "Human-Written": 0.38461538461538464,
+          "Human-and-AI-Written": 0.3125
+        }
+      }
+    },
+    "finetuned": {
+      "overall": {
+        "n": 95,
+        "n_human": 28,
+        "n_ai_involved": 67,
+        "auc": 0.8861940298507462,
+        "balanced_accuracy": 0.7750533049040511,
+        "macro_f1": 0.766463966877992,
+        "confusion": {
+          "tn": 20,
+          "fp": 8,
+          "fn": 11,
+          "tp": 56
+        },
+        "accuracy_by_label": {
+          "AI-Written": 1.0,
+          "Human-Written": 0.7142857142857143,
+          "Human-and-AI-Written": 0.7962962962962963
+        }
+      },
+      "seen_prompt": {
+        "n": 46,
+        "n_human": 15,
+        "n_ai_involved": 31,
+        "auc": 0.8709677419354839,
+        "balanced_accuracy": 0.7870967741935484,
+        "macro_f1": 0.7667342799188641,
+        "confusion": {
+          "tn": 12,
+          "fp": 3,
+          "fn": 7,
+          "tp": 24
+        },
+        "accuracy_by_label": {
+          "AI-Written": 1.0,
+          "Human-Written": 0.8,
+          "Human-and-AI-Written": 0.6818181818181818
+        }
+      },
+      "unseen_prompt": {
+        "n": 49,
+        "n_human": 13,
+        "n_ai_involved": 36,
+        "auc": 0.8942307692307692,
+        "balanced_accuracy": 0.7521367521367521,
+        "macro_f1": 0.7583561643835617,
+        "confusion": {
+          "tn": 8,
+          "fp": 5,
+          "fn": 4,
+          "tp": 32
+        },
+        "accuracy_by_label": {
+          "AI-Written": 1.0,
+          "Human-Written": 0.6153846153846154,
+          "Human-and-AI-Written": 0.875
+        }
+      }
+    }
+  }
+}
