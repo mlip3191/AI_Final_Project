@@ -1,0 +1,5 @@
+# Step 4a: default QLoRA on Qwen3-8B (thinking disabled by the input template).
+# Batch 1 x accumulation 16 keeps the effective batch at 16 while fitting a T4.
+base_model: Qwen/Qwen3-8B
+batch_size: 1
+grad_accum: 16

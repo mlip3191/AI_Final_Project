@@ -15,6 +15,7 @@ Standalone: needs only the files in --model-dir and the packages in requirements
 import argparse
 import json
 import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -31,6 +32,8 @@ BASE_REVISIONS = {
 }
 
 LABEL_MODE = "binary"  # "binary": A/B; "3class": A/B/C. Letter A always means entirely human-written.
+INCLUDE_PROMPT = True  # put the writing prompt in the input
+STRIP_LINEBREAKS = False  # collapse paragraph breaks into spaces
 CALIBRATION = {"a": 1.0, "b": 0.0}  # p_ai = sigmoid(a * logit_diff + b); identity until fitted on OOF predictions
 P_CLIP = 1e-6
 THRESHOLD = 0.5
@@ -57,10 +60,17 @@ def clean_text(value) -> str:
     return str(value).replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
-def build_messages(prompt, essay, label_mode: str = LABEL_MODE) -> list:
+def prepare_essay(essay, strip_linebreaks: bool = STRIP_LINEBREAKS) -> str:
+    text = clean_text(essay)
+    return re.sub(r"\s*\n\s*", " ", text) if strip_linebreaks else text
+
+
+def build_messages(prompt, essay, label_mode: str = LABEL_MODE, include_prompt: bool = INCLUDE_PROMPT,
+                   strip_linebreaks: bool = STRIP_LINEBREAKS) -> list:
+    prompt_part = f"Writing prompt:\n{clean_text(prompt)}\n\n" if include_prompt else ""
     user = (
-        f"Writing prompt:\n{clean_text(prompt)}\n\n"
-        f"Essay:\n<essay>\n{clean_text(essay)}\n</essay>\n\n"
+        f"{prompt_part}"
+        f"Essay:\n<essay>\n{prepare_essay(essay, strip_linebreaks)}\n</essay>\n\n"
         f"{QUESTIONS[label_mode]}"
     )
     return [{"role": "system", "content": SYSTEM_MESSAGE}, {"role": "user", "content": user}]
@@ -75,13 +85,17 @@ def count_tokens(tokenizer, text: str) -> int:
     return len(tokenizer(text, add_special_tokens=False)["input_ids"])
 
 
-def fit_input(tokenizer, prompt, essay, max_length: int, label_mode: str = LABEL_MODE):
+def fit_input(tokenizer, prompt, essay, max_length: int, label_mode: str = LABEL_MODE,
+              include_prompt: bool = INCLUDE_PROMPT, strip_linebreaks: bool = STRIP_LINEBREAKS):
     """Rendered input of at most max_length tokens. A long essay loses its middle; the instruction is never cut.
 
     Returns (text, n_tokens, truncated).
     """
-    essay = clean_text(essay)
-    text = render_input(tokenizer, build_messages(prompt, essay, label_mode))
+    def render(essay_text):
+        return render_input(tokenizer, build_messages(prompt, essay_text, label_mode, include_prompt, strip_linebreaks))
+
+    essay = prepare_essay(essay, strip_linebreaks)
+    text = render(essay)
     n_tokens = count_tokens(tokenizer, text)
     if n_tokens <= max_length:
         return text, n_tokens, False
@@ -92,7 +106,7 @@ def fit_input(tokenizer, prompt, essay, max_length: int, label_mode: str = LABEL
         tail = keep // 2
         short = (tokenizer.decode(essay_ids[: keep - tail]) + TRUNCATION_MARKER
                  + tokenizer.decode(essay_ids[len(essay_ids) - tail:]))
-        text = render_input(tokenizer, build_messages(prompt, short, label_mode))
+        text = render(short)
         n_tokens = count_tokens(tokenizer, text)
         if n_tokens <= max_length:
             return text, n_tokens, True
@@ -154,20 +168,22 @@ def score_texts(model, tokenizer, texts: list, lengths: list, letter_ids: list, 
     return diffs
 
 
-def score_essays(model, tokenizer, prompts, essays, max_length: int, batch_size: int, label_mode: str = LABEL_MODE):
+def score_essays(model, tokenizer, prompts, essays, max_length: int, batch_size: int, label_mode: str = LABEL_MODE,
+                 include_prompt: bool = INCLUDE_PROMPT, strip_linebreaks: bool = STRIP_LINEBREAKS):
     """The whole scoring path from raw prompt/essay strings: returns (raw logit_diff, rendered texts, n truncated)."""
     tokenizer.padding_side = "left"
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
-    fitted = [fit_input(tokenizer, p, e, max_length, label_mode) for p, e in zip(prompts, essays)]
+    fitted = [fit_input(tokenizer, p, e, max_length, label_mode, include_prompt, strip_linebreaks)
+              for p, e in zip(prompts, essays)]
     texts = [text for text, _, _ in fitted]
     letter_ids = answer_token_ids(tokenizer, label_mode)
     logit_diff = score_texts(model, tokenizer, texts, [n for _, n, _ in fitted], letter_ids, batch_size)
     return logit_diff, texts, sum(truncated for _, _, truncated in fitted)
 
 
-def load_model(base_model: str, revision: str, adapter_dir):
-    """Base model in 4-bit NF4 with fp16 compute (Colab T4), entirely on GPU 0, plus the LoRA adapter if given."""
+def load_base(base_model: str, revision: str):
+    """Base model in 4-bit NF4 with fp16 compute (Colab T4), entirely on GPU 0, and its tokenizer."""
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
@@ -183,10 +199,27 @@ def load_model(base_model: str, revision: str, adapter_dir):
     model = AutoModelForCausalLM.from_pretrained(
         base_model, revision=revision, quantization_config=quantization, dtype=torch.float16, device_map={"": 0}
     )
-    if adapter_dir is not None:
-        from peft import PeftModel
+    return model, tokenizer
 
-        model = PeftModel.from_pretrained(model, str(adapter_dir))
+
+def attach_adapter(model, adapter_dir, name: str = "default"):
+    """Attach a LoRA adapter with peft and make it the active one (a model may already carry other adapters)."""
+    from peft import PeftModel
+
+    if isinstance(model, PeftModel):
+        model.load_adapter(str(adapter_dir), adapter_name=name)
+        model.set_adapter(name)
+    else:
+        model = PeftModel.from_pretrained(model, str(adapter_dir), adapter_name=name)
+    model.eval()
+    return model
+
+
+def load_model(base_model: str, revision: str, adapter_dir):
+    """The base model plus the LoRA adapter in adapter_dir, if given."""
+    model, tokenizer = load_base(base_model, revision)
+    if adapter_dir is not None:
+        model = attach_adapter(model, adapter_dir)
     model.eval()
     return model, tokenizer
 
@@ -257,7 +290,7 @@ def main(argv=None) -> None:
     peak = f"{torch.cuda.max_memory_reserved() / 2**30:.2f} GiB" if torch.cuda.is_available() else "n/a"
     log(f"base model {base_model} @ {revision}")
     log(f"adapter {adapter_dir if adapter_dir is not None else 'none (--base-only)'}; label mode {LABEL_MODE}; "
-        f"calibration {CALIBRATION}")
+        f"include prompt {INCLUDE_PROMPT}; strip line breaks {STRIP_LINEBREAKS}; calibration {CALIBRATION}")
     log(f"GPU {gpu}; peak memory reserved {peak}")
     log(f"{len(out)} rows ({n_truncated} truncated) in {time.perf_counter() - start:.1f} s "
         f"-> {args.output}")

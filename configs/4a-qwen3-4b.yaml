@@ -1,0 +1,2 @@
+# Step 4a: default QLoRA on Qwen3-4B-Instruct-2507 (all other settings are train.py DEFAULTS, docs/PLAN.md §3).
+base_model: Qwen/Qwen3-4B-Instruct-2507

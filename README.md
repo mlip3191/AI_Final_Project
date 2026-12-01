@@ -42,6 +42,16 @@ Add `--base-only` to score with the base model alone (no adapter), and `--show-i
 
 `python scripts/zero_shot_screen.py` scores each candidate base model, with no adapter, on the 68-essay screening validation split. It logs to `results/experiments.csv` and writes `results/zero_shot_screen.md`. Use `--models <id> ...` to re-run a subset.
 
+### Fine-tuning (Colab, needs `pip install unsloth`)
+
+```bash
+python scripts/train.py --config configs/4a-qwen3-4b.yaml --fold screen --smoke   # ~5 min pipeline check, logs nothing
+python scripts/train.py --config configs/4a-qwen3-4b.yaml --fold screen           # one run
+python scripts/run_sweep.py --configs configs/4a-*.yaml --folds screen            # several runs + leaderboard
+```
+
+`--fold` is `screen`, `cv0`..`cv4`, `lopo<prompt_id>`, or `all`. Each epoch's adapter goes to `checkpoints/<run_id>/epoch_<n>/` (git-ignored, lost when the runtime resets). It is scored in a fresh process with `predict.py`'s code. One row per epoch goes to `results/experiments.csv`, and the detail and loss curve to `results/runs/<run_id>.json`.
+
 ### Colab setup
 
 The repo is public, so cloning needs no token.
