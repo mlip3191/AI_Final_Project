@@ -259,14 +259,14 @@ Write scripts/fresh_runtime_check.sh (and an equivalent notebooks/fresh_check.ip
 
 ## 5. Final submission checklist
 
-- [ ] `submission.ipynb`: executed top to bottom on T4, with no errors; setup section has tested installs + Python/package versions; base & tokenizer revisions; seeds; splits; epochs; checkpoints for each reported result; input formatting; probability method; GPU, peak memory, training time; train vs. unseen performance; exploration log with reasoning; results table; confusion matrix; reflection; one-essay demo using `predict.py` + extracted `model.zip`.
-- [ ] `model.zip`: exactly two files at the root; `adapter_config.json` names the original base model.
-- [ ] `predict.py`: standalone; the CLI command from the exam works verbatim; 1-row and full CSV; exactly 3 output columns; no external prediction APIs.
-- [ ] `requirements.txt`: pinned to the versions you actually tested.
-- [ ] `dev_predictions.csv`: exactly 6 columns, one row per test essay; numbers match the notebook table.
-- [ ] `prompt_examples.jsonl`: 3 records, one per original class, complete model input, label kept outside the input.
-- [ ] Any external data disclosed with its source and how it was used (or "none used").
-- [ ] Fresh-runtime check passed.
+- [x] `submission.ipynb`: executed top to bottom on T4, with no errors; setup section has tested installs + Python/package versions; base & tokenizer revisions; seeds; splits; epochs; checkpoints for each reported result; input formatting; probability method; GPU, peak memory, training time; train vs. unseen performance; exploration log with reasoning; results table; confusion matrix; reflection; one-essay demo using `predict.py` + extracted `model.zip`.
+- [x] `model.zip`: exactly two files at the root; `adapter_config.json` names the original base model.
+- [x] `predict.py`: standalone; the CLI command from the exam works verbatim; 1-row and full CSV; exactly 3 output columns; no external prediction APIs.
+- [x] `requirements.txt`: pinned to the versions you actually tested.
+- [x] `dev_predictions.csv`: exactly 6 columns, one row per test essay; numbers match the notebook table.
+- [x] `prompt_examples.jsonl`: 3 records, one per original class, complete model input, label kept outside the input.
+- [x] Any external data disclosed with its source and how it was used (or "none used").
+- [x] Fresh-runtime check passed.
 
 ## 6. Pitfalls that cost points
 

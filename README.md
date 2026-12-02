@@ -97,6 +97,8 @@ cp predict.py submission/predict.py      # tests/test_submission.py fails if the
   - p_ai matches `dev_predictions.csv` within 0.001.
 - **Test set:** it reads only the input columns of `data/splits/test.csv`, never the labels.
 
+It passed on 2026-12-01; the output is in `results/fresh_runtime_check.txt`.
+
 ### Colab setup
 
 The repo is public, so cloning needs no token.

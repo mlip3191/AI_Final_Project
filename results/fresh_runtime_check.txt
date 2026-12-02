@@ -1,0 +1,95 @@
+== The six files
+PASS  exactly the six submission files: submission.ipynb, model.zip, predict.py, requirements.txt, dev_predictions.csv, prompt_examples.jsonl
+PASS  submission.ipynb ran top to bottom: 25 code cells executed, 0 errors
+PASS  submission.ipynb has no TODO placeholder left
+PASS  model.zip is the file the notebook's manifest lists: sha256 feb2a70a41599ec4
+PASS  predict.py is the file the notebook's manifest lists: sha256 9daa87bcfdf911b5
+PASS  requirements.txt is the file the notebook's manifest lists: sha256 76f6d1057ec39ff1
+PASS  dev_predictions.csv is the file the notebook's manifest lists: sha256 6a5a6ceeef912a6d
+PASS  prompt_examples.jsonl is the file the notebook's manifest lists: sha256 41191c72e65c7c73
+
+== unzip model.zip into model/
+PASS  model.zip holds exactly the two adapter files at its root: adapter_config.json, adapter_model.safetensors
+PASS  model/ holds exactly the two adapter files: adapter_config.json, adapter_model.safetensors
+PASS  adapter_config.json names the original base model, pinned in predict.py: Qwen/Qwen3-4B-Instruct-2507 @ cdbee75f17c01a7cc42f958dc650907174af0554
+PASS  predict.py's input format is the submitted adapter's: label mode binary, prompt included True, line breaks stripped False, calibration {'a': 1.0, 'b': -0.1796875}
+
+== pip install -r requirements.txt
+PASS  pip install -r requirements.txt
+PASS  every requirements.txt pin is the installed version: 21 packages
+PASS  Python matches the version requirements.txt was tested with: running 3.13.16, tested Python 3.13.16
+PASS  a CUDA GPU is available (predict.py needs one): Tesla T4
+
+== prompt_examples.jsonl under the installed versions
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+config.json: 100% 727/727 [00:00<00:00, 3.13MB/s]
+tokenizer_config.json: 100% 9.38k/9.38k [00:00<00:00, 28.7MB/s]
+vocab.json: 100% 2.78M/2.78M [00:00<00:00, 67.6MB/s]
+merges.txt: 100% 1.67M/1.67M [00:00<00:00, 81.2MB/s]
+
+tokenizer.json: downloading bytes:  30% 3.40M/11.4M [00:00<00:01, 6.23MB/s]
+tokenizer.json: downloading bytes: 100% 3.40M/3.40M [00:00<00:00, 5.48MB/s,  336kB/s  ]
+tokenizer.json: reconstructing file: 100% 11.4M/11.4M [00:00<00:00, 18.4MB/s, 1.12MB/s  ]
+PASS  prompt_examples.jsonl: one record per original class: Human-Written, AI-Written, Human-and-AI-Written
+PASS  essay 29: stored input is exactly what the installed tokenizer renders: 400 tokens, complete
+PASS  essay 29: its label (Human-Written) is outside the model input
+PASS  essay 393: stored input is exactly what the installed tokenizer renders: 465 tokens, complete
+PASS  essay 393: its label (AI-Written) is outside the model input
+PASS  essay 274: stored input is exactly what the installed tokenizer renders: 478 tokens, complete
+PASS  essay 274: its label (Human-and-AI-Written) is outside the model input
+NOTE  rendered with transformers 5.17.0
+
+== Inputs: all test essays (no labels), one essay, edge cases
+PASS  test.csv is the locked split: md5 fcb8ff5144319717fdf4c4ee6335ee4b
+PASS  dev_predictions.csv has exactly its 6 columns: essay_id, binary_label, predicted_label_base, p_ai_base, predicted_label_finetuned, p_ai_finetuned
+PASS  dev_predictions.csv has one row per test essay, in the test set's order: 95 rows
+NOTE  evaluation.csv: 95 test essays with columns essay_id, prompt_id, prompt, essay; one.csv: essay 421
+NOTE  edge_cases.csv: 007 = prompt_id 99 with a prompt no essay was written for; 008 = empty essay; 009 = 6,232 words
+
+== python predict.py --model-dir model/ --input one.csv --output one_pred.csv
+[predict] base model Qwen/Qwen3-4B-Instruct-2507 @ cdbee75f17c01a7cc42f958dc650907174af0554
+[predict] adapter model; label mode binary; include prompt True; strip line breaks False; calibration {'a': 1.0, 'b': -0.1796875}
+[predict] GPU Tesla T4; peak memory reserved 2.89 GiB
+[predict] 1 rows (0 truncated) in 140.4 s -> one_pred.csv
+
+== python predict.py --model-dir model/ --input evaluation.csv --output evaluation_pred.csv
+[predict] base model Qwen/Qwen3-4B-Instruct-2507 @ cdbee75f17c01a7cc42f958dc650907174af0554
+[predict] adapter model; label mode binary; include prompt True; strip line breaks False; calibration {'a': 1.0, 'b': -0.1796875}
+[predict] GPU Tesla T4; peak memory reserved 3.48 GiB
+[predict] 95 rows (0 truncated) in 80.5 s -> evaluation_pred.csv
+
+== python predict.py --model-dir model/ --input edge_cases.csv --output edge_cases_pred.csv
+[predict] base model Qwen/Qwen3-4B-Instruct-2507 @ cdbee75f17c01a7cc42f958dc650907174af0554
+[predict] adapter model; label mode binary; include prompt True; strip line breaks False; calibration {'a': 1.0, 'b': -0.1796875}
+[predict] GPU Tesla T4; peak memory reserved 4.26 GiB
+[predict] 3 rows (1 truncated) in 52.9 s -> edge_cases_pred.csv
+
+== Outputs
+PASS  evaluation: predict.py wrote evaluation_pred.csv: all test essays
+PASS  evaluation: exactly the 3 output columns: essay_id, predicted_label, p_ai
+PASS  evaluation: one row per input row: 95 of 95
+PASS  evaluation: essay_id unchanged and in order
+PASS  evaluation: p_ai finite, in [0, 1]: 0.0140 to 0.9750
+PASS  evaluation: predicted_label is 1 exactly when p_ai >= 0.5: 68 of 95 labeled 1
+PASS  evaluation: peak GPU memory within 14 GiB: 3.48 GiB
+PASS  evaluation: p_ai matches dev_predictions.csv within 0.001: largest difference 0.00e+00
+PASS  evaluation: predicted_label matches dev_predictions.csv: 95 of 95
+PASS  one: predict.py wrote one_pred.csv: one essay (the first test essay)
+PASS  one: exactly the 3 output columns: essay_id, predicted_label, p_ai
+PASS  one: one row per input row: 1 of 1
+PASS  one: essay_id unchanged and in order
+PASS  one: p_ai finite, in [0, 1]: 0.9429 to 0.9429
+PASS  one: predicted_label is 1 exactly when p_ai >= 0.5: 1 of 1 labeled 1
+PASS  one: peak GPU memory within 14 GiB: 2.89 GiB
+PASS  one: p_ai matches dev_predictions.csv within 0.01: essay 421: 0.9429 vs 0.9429 (a batch of one has no padding, so its fp16 sums differ slightly)
+PASS  edge_cases: predict.py wrote edge_cases_pred.csv: unseen prompt, empty essay, 6,000+ word essay
+PASS  edge_cases: exactly the 3 output columns: essay_id, predicted_label, p_ai
+PASS  edge_cases: one row per input row: 3 of 3
+PASS  edge_cases: essay_id unchanged and in order
+PASS  edge_cases: p_ai finite, in [0, 1]: 0.8549 to 0.9635
+PASS  edge_cases: predicted_label is 1 exactly when p_ai >= 0.5: 3 of 3 labeled 1
+PASS  edge_cases: peak GPU memory within 14 GiB: 4.26 GiB
+PASS  edge_cases: the 6,000+ word essay is shortened to fit, not rejected: 1 of 3 inputs truncated to 2048 tokens
+NOTE  edge_cases p_ai: 007 0.9358, 008 0.8549, 009 0.9635
+
+ALL CHECKS PASSED
