@@ -99,6 +99,153 @@ cp predict.py submission/predict.py      # tests/test_submission.py fails if the
 
 It passed on 2026-12-01; the output is in `results/fresh_runtime_check.txt`.
 
+### Running the six submission files from scratch (Colab, T4)
+
+These steps score essays starting from only the six submission files in a zip, the way the exam's private evaluation runs them. They need nothing else from this repo, except `data/development.csv` for the optional comparison in step 4. `notebooks/fresh_check.ipynb` runs the same commands with more checks.
+
+**1. Make the zip (laptop).**
+- `model.zip` is git-ignored. Download it from Google Drive (`MyDrive/AI_Final_Project/notebook_run/model.zip`) with Chrome; Safari unzips downloads by default.
+- Run `shasum -a 256 model.zip`. It must print `feb2a70a41599ec4626c5592190d7cc7b081c843bdd4dc5730ab6785fb65fbfc`, the value in `results/final_model.json`. The notebook's submission manifest (§12) lists the other files' sha256.
+- From the repo root:
+
+```bash
+mkdir ~/Desktop/AI_Final_submission
+cp submission/submission.ipynb submission/predict.py submission/requirements.txt \
+   submission/dev_predictions.csv submission/prompt_examples.jsonl ~/Desktop/AI_Final_submission/
+cp ~/Downloads/model.zip ~/Desktop/AI_Final_submission/
+cd ~/Desktop && zip -r -X AI_Final_submission.zip AI_Final_submission
+unzip -l AI_Final_submission.zip   # the folder and exactly six files
+```
+
+Don't use Finder's Compress: it adds a hidden `__MACOSX/._<file>` entry for every file. The steps below cope with either kind of zip.
+
+**2. Set up Colab.** Choose File → New notebook, then Runtime → Change runtime type → **T4 GPU**. Run each block below in its own cell, in order.
+
+Check the GPU. It should print `Tesla T4`; `predict.py` needs an NVIDIA GPU.
+
+```python
+!nvidia-smi --query-gpu=name,memory.total --format=csv
+```
+
+Upload the zip (about 120 MB). If it's in Google Drive instead, mount Drive with `from google.colab import drive; drive.mount("/content/drive")` and set `ZIP` to its path.
+
+```python
+import os
+from google.colab import files
+uploaded = files.upload()   # click "Choose Files" and pick AI_Final_submission.zip
+ZIP = os.path.abspath(next(iter(uploaded)))
+print(ZIP)
+```
+
+Unzip it and move into the folder that holds the six files. This works whether the zip holds the folder or the six files directly.
+
+```python
+import glob
+!rm -rf /content/run
+!unzip -q "{ZIP}" -d /content/run
+hits = [p for p in glob.glob("/content/run/**/predict.py", recursive=True) if "__MACOSX" not in p]
+assert len(hits) == 1, hits
+WORK = os.path.dirname(hits[0])
+%cd {WORK}
+SIX = ["submission.ipynb", "model.zip", "predict.py", "requirements.txt", "dev_predictions.csv", "prompt_examples.jsonl"]
+missing = [f for f in SIX if not os.path.exists(f)]
+assert not missing, f"Missing from the zip: {missing}"
+!ls -la
+!sha256sum model.zip
+```
+
+Unzip the model, the exam's step. `model/` must hold exactly `adapter_config.json` and `adapter_model.safetensors`.
+
+```python
+!unzip -q -o model.zip -d model/
+!ls -la model/
+```
+
+Install the pinned packages (a few minutes). It should print `Python 3.13.16`, the version `requirements.txt` was tested with.
+- A line starting `ERROR: pip's dependency resolver does not currently take into account…` is about Colab's preinstalled packages and is harmless. A real failure says `Could not find a version` or `No matching distribution`.
+- You can skip Colab's **Restart session** prompt: `predict.py` runs as its own process.
+
+```python
+!pip install -q -r requirements.txt
+!python --version
+```
+
+**3. Score one essay with the exam's exact command.**
+- The first run downloads the Qwen3-4B base model from Hugging Face, which takes about 2–3 minutes. The `HF_TOKEN` warning is harmless.
+- The log ends with the GPU's peak memory (about 2.9 GiB) and `1 rows (0 truncated)`.
+- The output has one row with exactly `essay_id, predicted_label, p_ai`, and `demo-001` unchanged.
+
+```python
+import pandas as pd
+
+pd.DataFrame([{
+    "essay_id": "demo-001",
+    "prompt_id": "99",
+    "prompt": "Describe a tradition in your family and what it means to you.",
+    "essay": "Every December my family spends a whole Saturday making tamales. My grandmother runs the kitchen, "
+             "my cousins spread the masa, and I am in charge of folding. It takes hours, and nobody minds.",
+}]).to_csv("one.csv", index=False)
+```
+
+```python
+!python predict.py --model-dir model/ --input one.csv --output one_pred.csv
+```
+
+```python
+pd.read_csv("one_pred.csv", dtype={"essay_id": str})
+```
+
+**4. Optional: reproduce `dev_predictions.csv`.**
+- Upload `data/development.csv`. The cell copies only the input columns of the 95 test essays into `evaluation.csv`, in `dev_predictions.csv`'s order; their labels stay out.
+- Scoring them takes about 1.5 minutes.
+- The comparison should print a largest difference of `0.0e+00`, `95 of 95`, and `AUC 0.884, balanced accuracy 0.780, macro-F1 0.782` (the notebook's test numbers), then `PASS`.
+
+```python
+uploaded = files.upload()   # pick development.csv
+expected = pd.read_csv("dev_predictions.csv", dtype={"essay_id": str})
+dev = pd.read_csv(next(iter(uploaded)), dtype=str, keep_default_na=False)
+assert dev["essay_id"].is_unique and expected["essay_id"].isin(dev["essay_id"]).all()
+evaluation = dev.set_index("essay_id").loc[expected["essay_id"], ["prompt_id", "prompt", "essay"]].reset_index()
+evaluation.to_csv("evaluation.csv", index=False)
+print(len(evaluation), "test essays, columns", list(evaluation.columns))
+```
+
+```python
+!python predict.py --model-dir model/ --input evaluation.csv --output predictions.csv
+```
+
+```python
+from sklearn.metrics import balanced_accuracy_score, f1_score, roc_auc_score
+
+got = pd.read_csv("predictions.csv", dtype={"essay_id": str})
+assert list(got.columns) == ["essay_id", "predicted_label", "p_ai"], list(got.columns)
+assert list(got["essay_id"]) == list(expected["essay_id"]), "ids changed or reordered"
+assert got["p_ai"].between(0, 1).all() and (got["predicted_label"] == (got["p_ai"] >= 0.5).astype(int)).all()
+diff = (got["p_ai"] - expected["p_ai_finetuned"]).abs().max()
+same = (got["predicted_label"] == expected["predicted_label_finetuned"]).sum()
+print(f"Largest p_ai difference from dev_predictions.csv: {diff:.1e} (must be below 1e-3)")
+print(f"Labels matching dev_predictions.csv: {same} of {len(got)}")
+assert diff < 1e-3 and same == len(got)
+y = expected["binary_label"]
+print(f"AUC {roc_auc_score(y, got['p_ai']):.3f}, balanced accuracy {balanced_accuracy_score(y, got['predicted_label']):.3f}, "
+      f"macro-F1 {f1_score(y, got['predicted_label'], average='macro'):.3f}")
+print("PASS")
+```
+
+**The notebook.** To view `submission.ipynb`, open it with File → Upload notebook; it shows the outputs of the T4 run.
+- Run all doesn't use the zip's files. It clones this repo and retrains the adapter (about 30 minutes).
+- GPU training isn't exactly repeatable, so the retrained adapter's scores won't match `dev_predictions.csv`.
+- It writes nothing to Google Drive or GitHub.
+
+**If something goes wrong:**
+
+| Symptom | Cause |
+|---|---|
+| `No GPU` or a CUDA error | The runtime isn't a T4. Change the runtime type and start again from the GPU check. |
+| `model/` lists more or other files | The wrong `model.zip`. Check its sha256. |
+| pip fails on a pin | Colab's default Python may have changed since the check passed on 2026-12-01 (Python 3.13.16). |
+| Out of memory | Not expected: peak memory was 3.5 GiB for all 95 essays. |
+
 ### Colab setup
 
 The repo is public, so cloning needs no token.
