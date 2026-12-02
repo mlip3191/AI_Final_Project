@@ -10,7 +10,9 @@ Work one phase of docs/PLAN.md §4 at a time and stop at the end of each phase s
 
 - **Inputs.** Only the essay text and (optionally) the writing prompt are model inputs. `essay_id` and `prompt_id` are never features.
 - **Target and output.** The target is `binary_label`. `predicted_label = 1` if and only if `p_ai >= 0.5`. `p_ai` must be finite and in [0, 1].
-- **Locked test set.** `data/splits/test.csv` is LOCKED: no training, tuning, calibration, or model selection may read it. Only `scripts/evaluate_test.py` and the final test-evaluation section of the submission notebook may. The one exception is the leakage guard in `scripts/train.py`, which reads only the `essay_id` column so it can refuse to train on test essays.
+- **Locked test set.** `data/splits/test.csv` is LOCKED: no training, tuning, calibration, or model selection may read it. Only `scripts/evaluate_test.py` and the final test-evaluation section of the submission notebook may. There are two exceptions, both after the model is frozen or unable to learn from what they read:
+  - The leakage guard in `scripts/train.py` reads only the `essay_id` column, so it can refuse to train on test essays.
+  - The Phase 8 fresh-runtime check, `scripts/fresh_runtime_check.py`, reads only the input columns (`essay_id, prompt_id, prompt, essay`). It reruns the submitted model and compares the result with `dev_predictions.csv`.
 - **Compute.** Fine-tuning must use Unsloth. Training and inference must each fit in ~14 GiB on one GPU (Colab T4), with no CPU or NVMe offloading.
 - **Submission is exactly six files:** `submission.ipynb`, `model.zip` (ONLY `adapter_model.safetensors` + `adapter_config.json`), `predict.py`, `requirements.txt`, `dev_predictions.csv`, `prompt_examples.jsonl`.
 - **`predict.py` CLI:** `python predict.py --model-dir model/ --input evaluation.csv --output predictions.csv`. Input columns: `essay_id, prompt_id, prompt, essay`. Output EXACTLY `essay_id, predicted_label, p_ai`, one row per input row, ids preserved unchanged.

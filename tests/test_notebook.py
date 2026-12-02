@@ -87,3 +87,15 @@ def test_todo_cells_are_left_for_the_written_parts():
 
 def test_colab_opens_it_on_a_t4():
     assert NOTEBOOK["metadata"]["accelerator"] == "GPU" and NOTEBOOK["metadata"]["colab"]["gpuType"] == "T4"
+
+
+def test_the_fresh_check_notebook_is_generated_and_runs_the_check_in_a_new_runtime():
+    fresh = json.loads((ROOT / "notebooks" / "fresh_check.ipynb").read_text(encoding="utf-8"))
+    assert fresh == build_notebook.notebook(build_notebook.FRESH_CELLS)
+    sources = [text(cell) for cell in fresh["cells"] if cell["cell_type"] == "code"]
+    for source in sources:
+        ast.parse(as_python(source))
+    assert "assert not os.path.exists(CHECK_DIR)" in sources[0]
+    assert ("!bash {REPO_DIR}/scripts/fresh_runtime_check.sh {SUBMISSION_DIR} {REPO_DIR}/data/splits/test.csv"
+            in sources[-1])
+    assert fresh["metadata"]["colab"]["gpuType"] == "T4"

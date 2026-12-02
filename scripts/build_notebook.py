@@ -1,4 +1,5 @@
-"""Phase 7: build notebooks/submission.ipynb from the cells below (docs/PLAN.md Prompt 7).
+"""Phase 7: build notebooks/submission.ipynb from the cells below (docs/PLAN.md Prompt 7), and Phase 8's
+notebooks/fresh_check.ipynb (Prompt 8), which runs scripts/fresh_runtime_check.sh in a brand-new Colab runtime.
 
     python scripts/build_notebook.py
 
@@ -16,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src import config  # noqa: E402
 
 OUTPUT = config.REPO_ROOT / "notebooks" / "submission.ipynb"
+FRESH_OUTPUT = config.REPO_ROOT / "notebooks" / "fresh_check.ipynb"  # Phase 8
 REPO_URL = "https://github.com/mlip3191/AI_Final_Project.git"
 
 
@@ -432,9 +434,81 @@ CELLS = [
 ]
 
 
-def notebook() -> dict:
+FRESH_CELLS = [
+    md("""
+    # Fresh-runtime check of the six submission files
+
+    Phase 8: use the six submitted files exactly as a grader would, in a brand-new runtime with nothing from
+    `submission.ipynb` in memory, and print PASS or FAIL for each check (`scripts/fresh_runtime_check.sh`).
+
+    **To run:** Runtime → **Disconnect and delete runtime** (so the runtime is brand new) → Runtime → Change runtime
+    type → **T4 GPU** → Runtime → **Run all** (about 10 minutes). It takes `model.zip` from Google Drive, where the
+    notebook run saved it, and the other five files from GitHub.
+    """),
+
+    code("""
+    import os
+    import shutil
+
+    CHECK_DIR = "/content/fresh_check"
+    assert not os.path.exists(CHECK_DIR), "Not a new runtime: Runtime → Disconnect and delete runtime, then Run all"
+    assert shutil.which("nvidia-smi"), "No GPU: Runtime → Change runtime type → T4 GPU, then Run all"
+    !nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
+    !python --version
+    """),
+
+    md("""
+    ## The six files
+
+    Five of them are in the repository's `submission/` folder. `model.zip` is too large for git, so the notebook run
+    saved it to Google Drive. The check compares every file with the sha256 that the executed notebook's manifest
+    printed, so a wrong or stale `model.zip` fails.
+    """),
+
+    code(f"""
+    REPO_URL = "{REPO_URL}"
+    REPO_DIR = f"{{CHECK_DIR}}/repo"  # the check script, and test.csv for its input columns
+    SUBMISSION_DIR = f"{{CHECK_DIR}}/submission"  # exactly the six files
+    DRIVE_MODEL_ZIP = "/content/drive/MyDrive/AI_Final_Project/notebook_run/model.zip"
+
+    !git clone -q --depth 1 {{REPO_URL}} {{REPO_DIR}}
+    !git -C {{REPO_DIR}} log -1 --format='Repository at commit %h (%cd): %s' --date=short
+
+    from google.colab import drive
+
+    drive.mount("/content/drive")  # if the mount fails: upload model.zip (folder icon) and point DRIVE_MODEL_ZIP at it
+    os.makedirs(SUBMISSION_DIR)
+    for name in ["submission.ipynb", "predict.py", "requirements.txt", "dev_predictions.csv", "prompt_examples.jsonl"]:
+        shutil.copy(f"{{REPO_DIR}}/submission/{{name}}", SUBMISSION_DIR)
+    shutil.copy(DRIVE_MODEL_ZIP, SUBMISSION_DIR)
+    !ls -l {{SUBMISSION_DIR}}
+    """),
+
+    md("""
+    ## The check
+
+    In a new work folder that starts with only the six files, the script runs the grader's commands: it unzips
+    `model.zip` into `model/`, installs `requirements.txt`, and runs
+    `python predict.py --model-dir model/ --input <file>.csv --output <file>_pred.csv` on three inputs:
+
+    - `one.csv`: one essay;
+    - `evaluation.csv`: all 95 test essays with the input columns only (`essay_id, prompt_id, prompt, essay`). The
+      labels are never read; the result must match `dev_predictions.csv` within 0.001;
+    - `edge_cases.csv`: a prompt no essay was written for, an empty essay, and a 6,000+ word essay.
+
+    Between the commands it checks the files, the installed versions, the prompt examples and every output. The last
+    line should read `ALL CHECKS PASSED`.
+    """),
+
+    code("""
+    !bash {REPO_DIR}/scripts/fresh_runtime_check.sh {SUBMISSION_DIR} {REPO_DIR}/data/splits/test.csv {CHECK_DIR}/work
+    """),
+]
+
+
+def notebook(cells: list = CELLS) -> dict:
     return {
-        "cells": CELLS,
+        "cells": cells,
         "metadata": {
             "accelerator": "GPU",
             "colab": {"gpuType": "T4", "provenance": []},
@@ -446,14 +520,18 @@ def notebook() -> dict:
     }
 
 
-def main(argv=None) -> Path:
+def main(argv=None) -> list:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--output-dir", type=Path, default=OUTPUT.parent)
     args = parser.parse_args(argv)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(notebook(), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"Wrote {args.output} ({len(CELLS)} cells)")
-    return args.output
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name, cells in {OUTPUT.name: CELLS, FRESH_OUTPUT.name: FRESH_CELLS}.items():
+        path = args.output_dir / name
+        path.write_text(json.dumps(notebook(cells), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"Wrote {path} ({len(cells)} cells)")
+        written.append(path)
+    return written
 
 
 if __name__ == "__main__":

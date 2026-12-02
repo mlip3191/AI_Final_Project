@@ -8,7 +8,7 @@ RESULTS_DIR = REPO_ROOT / "results"
 FIGURES_DIR = RESULTS_DIR / "figures"
 
 DEVELOPMENT_CSV = DATA_DIR / "development.csv"
-TEST_CSV = SPLITS_DIR / "test.csv"  # LOCKED: only scripts/evaluate_test.py may read it (CLAUDE.md)
+TEST_CSV = SPLITS_DIR / "test.csv"  # LOCKED: only the readers CLAUDE.md lists may read it
 TRAINPOOL_CSV = SPLITS_DIR / "trainpool.csv"
 FOLDS_CSV = SPLITS_DIR / "folds.csv"
 SPLIT_MANIFEST = SPLITS_DIR / "split_manifest.json"
