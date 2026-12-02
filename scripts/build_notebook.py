@@ -219,6 +219,13 @@ CELLS = [
     decided. Then: why the final config is `4a-qwen3-4b` at 3 epochs, what the comparison with TF-IDF means, and
     why the leakage checks matter. (`results/exploration_summary.md` has the per-step numbers.)
     """),
+    md("### How I used a coding agent"),
+    todo("""
+    which coding agent you used and what it did (the code, tests, configs and this generated notebook), versus what
+    you did (the GPU runs in Colab, the written sections, the decisions). How you checked its work: the rules you
+    set for it in `CLAUDE.md`, the CPU test suite, the fresh-runtime check, reading the logged results. Then one
+    important decision you investigated with the agent and how you evaluated its recommendation.
+    """),
 
     md("""
     ## 6. Final training
@@ -427,6 +434,13 @@ CELLS = [
     adapter files and matches `results/final_model.json`. `submission.ipynb` is this notebook, saved with its
     outputs after the run (File → Download → Download .ipynb). External data: none; every essay comes from the
     exam's development file.
+
+    After this run, the six files passed the exam's "Before Submitting" check in a brand-new Colab T4 runtime
+    (`notebooks/fresh_check.ipynb`). Starting from only these files, it unzipped `model.zip`, installed
+    `requirements.txt` and ran the exam's `predict.py` command. On all 95 test essays it reproduced
+    `dev_predictions.csv` exactly (largest p_ai difference 0). It also handled a one-row CSV, a prompt not seen in
+    training, an empty essay and a 6,232-word essay, with peak GPU memory at most 4.26 GiB. The output is
+    `results/fresh_runtime_check.txt` in the repo.
     """),
     code("""
     display(report.manifest())

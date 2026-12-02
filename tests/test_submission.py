@@ -24,3 +24,13 @@ def test_submitted_notebook_ran_the_generated_code_without_errors():
 def test_submitted_notebook_has_no_todo_left():
     cells = json.loads((ROOT / "submission" / "submission.ipynb").read_text(encoding="utf-8"))["cells"]
     assert not [i for i, cell in enumerate(cells) if "TODO (your words)" in "".join(cell["source"])]
+
+
+def test_submitted_notebook_has_the_generated_headings():
+    """A section or written part added to the generator must also reach the executed copy, in the same place."""
+    def headings(path):
+        cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
+        return [line for cell in cells if cell["cell_type"] == "markdown"
+                for line in "".join(cell["source"]).splitlines() if line.startswith("#")]
+
+    assert headings(ROOT / "submission" / "submission.ipynb") == headings(ROOT / "notebooks" / "submission.ipynb")
